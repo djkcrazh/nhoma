@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NAME_PATTERN } from "@/lib/domain/names";
 
 export const sexSchema = z.enum(["MALE", "FEMALE"]);
 
@@ -24,8 +25,16 @@ export const pigCreateSchema = z
       .string()
       .trim()
       .min(1, "Tag ID is required")
-      .max(32)
+      // No maximum length: the tag format may grow (e.g. 16 characters) in the future.
       .regex(/^[A-Za-z0-9-_]+$/, "Letters, numbers, dashes only"),
+    // The pig's permanent 4-character name, e.g. "A100". Optional: when left out the
+    // next free name is issued (or the name at the start of the tag, if it has one).
+    name: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(NAME_PATTERN, "A name is one letter (not I, O or X) and three digits from 100, like A100")
+      .optional(),
     breed: z.string().trim().min(1, "Breed is required").max(64),
     sex: sexSchema,
     dateOfBirth: dateNotFuture,
@@ -44,7 +53,7 @@ export const pigCreateSchema = z
 
 export const pigUpdateSchema = z
   .object({
-    tagId: z.string().trim().min(1).max(32).regex(/^[A-Za-z0-9-_]+$/).optional(),
+    tagId: z.string().trim().min(1).regex(/^[A-Za-z0-9-_]+$/).optional(), // no maximum length
     breed: z.string().trim().min(1).max(64).optional(),
     sex: sexSchema.optional(),
     dateOfBirth: dateNotFuture.optional(),

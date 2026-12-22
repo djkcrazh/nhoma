@@ -27,6 +27,7 @@ model Farm {
   breeds        Breed[]
   auditLogs     AuditLog[]
   notifications Notification[]
+  nameIssuances NameIssuance[]
 }
 
 model User {
@@ -59,12 +60,19 @@ model Breed {
 model Pig {
   id               String    @id @default(cuid())
   farmId           String
-  tagId            String
+  // Optional free-text label (composed NAME-SIRE-DAM tag, a legacy tag, or empty).
+  // The pig's permanent identity is its name in NameIssuance. See
+  // Nhoma-pig-naming-system.md. Postgres allows many NULLs in the unique index below.
+  tagId            String?
   breed            String
   sex              String // MALE | FEMALE
   dateOfBirth      DateTime
   motherId         String?
   fatherId         String?
+  // Lookup cache of up to four ids: mother's parents + father's parents.
+  // DERIVED from motherId/fatherId; never write it directly. Maintained by
+  // refreshGrandparents() in src/server/services/ancestry.service.ts.
+  grandparentIds   String[]  @default([])
   litterId         String?
   status           String    @default("HEALTHY") // materialized via resolveStatus()
   readyForCrossing Boolean   @default(false) // manual eligibility flag
@@ -83,6 +91,7 @@ model Pig {
   childrenOfMother Pig[] @relation("Mother")
   childrenOfFather Pig[] @relation("Father")
   litter   Litter? @relation(fields: [litterId], references: [id])
+  nameIssuance NameIssuance?
 
   weightRecords WeightRecord[]
   breedingsAsSow  Breeding[] @relation("Sow")
@@ -96,6 +105,27 @@ model Pig {
   @@index([farmId, breed])
   @@index([motherId])
   @@index([fatherId])
+  @@index([grandparentIds], type: Gin)
+}
+
+// One row per name ever issued on a farm. Rows are never deleted, so a name is
+// never reused, even if its pig is later hard-deleted (pigId then becomes null).
+// A CHECK constraint in the migration also enforces the name format and the
+// name/ordinal range, which Prisma cannot express.
+model NameIssuance {
+  id       String   @id @default(cuid())
+  farmId   String
+  name     String // "A100": one letter from ABCDEFGHJKLMNPQRSTUVWYZ + 100..999
+  ordinal  Int // 0..20699, derived from name (see src/lib/domain/names.ts)
+  pigId    String?  @unique
+  source   String // RECOMMENDED | IMPORT | CUSTOM | BACKFILL
+  issuedAt DateTime @default(now())
+
+  farm Farm @relation(fields: [farmId], references: [id])
+  pig  Pig? @relation(fields: [pigId], references: [id], onDelete: SetNull)
+
+  @@unique([farmId, name])
+  @@unique([farmId, ordinal])
 }
 
 model WeightRecord {

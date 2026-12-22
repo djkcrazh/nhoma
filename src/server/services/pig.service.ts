@@ -14,6 +14,10 @@ import {
 import { DomainPig, FarmSettings, PigStatus, Sex } from "@/lib/domain/types";
 import { PigCreateInput, PigUpdateInput } from "@/lib/validations/pig";
 import type { Prisma } from "@prisma/client";
+import { displayTag, withName } from "./pig-label";
+import { allocateNames, checkNameAvailable, claimName, peekNextName } from "./name.service";
+import { leadingNameOfTag } from "@/lib/domain/names";
+import { refreshGrandparents } from "./ancestry.service";
 
 export class ServiceError extends Error {
   constructor(public code: string, message: string) {
@@ -23,8 +27,9 @@ export class ServiceError extends Error {
 }
 
 export const pigInclude = {
-  mother: { select: { id: true, tagId: true, breed: true, deletedAt: true, farmId: true } },
-  father: { select: { id: true, tagId: true, breed: true, deletedAt: true, farmId: true } },
+  ...withName,
+  mother: { select: { id: true, tagId: true, breed: true, deletedAt: true, farmId: true, ...withName } },
+  father: { select: { id: true, tagId: true, breed: true, deletedAt: true, farmId: true, ...withName } },
   weightRecords: { orderBy: { measuredAt: "desc" as const }, take: 1 },
   breedingsAsSow: {
     where: { status: "ACTIVE" },
@@ -62,7 +67,10 @@ export function enrichPig(pig: PigRow, settings: FarmSettings, now = new Date())
   const g = d.activeBreeding ? gestation(d.activeBreeding.crossingDate, settings, now) : null;
   return {
     id: pig.id,
-    tagId: pig.tagId,
+    // The tag, or the pig's name when it has no tag (Tag ID is optional).
+    tagId: displayTag(pig),
+    name: pig.nameIssuance?.name ?? null,
+    hasTag: pig.tagId !== null,
     breed: pig.breed,
     sex: d.sex,
     dateOfBirth: pig.dateOfBirth.toISOString(),
@@ -73,11 +81,11 @@ export function enrichPig(pig: PigRow, settings: FarmSettings, now = new Date())
     lastWeighedAt: d.lastWeighedAt?.toISOString() ?? null,
     mother:
       pig.mother && pig.mother.farmId === pig.farmId
-        ? { id: pig.mother.id, tagId: pig.mother.tagId, breed: pig.mother.breed, removed: !!pig.mother.deletedAt }
+        ? { id: pig.mother.id, name: pig.mother.nameIssuance?.name ?? null, tagId: displayTag(pig.mother), breed: pig.mother.breed, removed: !!pig.mother.deletedAt }
         : null,
     father:
       pig.father && pig.father.farmId === pig.farmId
-        ? { id: pig.father.id, tagId: pig.father.tagId, breed: pig.father.breed, removed: !!pig.father.deletedAt }
+        ? { id: pig.father.id, name: pig.father.nameIssuance?.name ?? null, tagId: displayTag(pig.father), breed: pig.father.breed, removed: !!pig.father.deletedAt }
         : null,
     readyForCrossing: pig.readyForCrossing,
     breedingStock: pig.breedingStock,
@@ -193,9 +201,12 @@ export async function listPigs(ctx: Ctx, params: PigListParams) {
     const q = params.search.trim();
     where.OR = [
       { tagId: { contains: q } },
+      { nameIssuance: { name: { contains: q.toUpperCase() } } },
       { breed: { contains: q } },
       { mother: { tagId: { contains: q } } },
+      { mother: { nameIssuance: { name: { contains: q.toUpperCase() } } } },
       { father: { tagId: { contains: q } } },
+      { father: { nameIssuance: { name: { contains: q.toUpperCase() } } } },
       { notes: { some: { body: { contains: q } } } },
       { status: { contains: q.toUpperCase().replace(/ /g, "_") } },
     ];
@@ -259,12 +270,13 @@ export async function getPigByTag(ctx: Ctx, tagId: string) {
   assertCan(ctx.role, "pig:view");
   const settings = await getSettings(ctx.farmId);
   const pig = await db.pig.findFirst({
-    where: { farmId: ctx.farmId, tagId },
+    // A pig is found by its tag, or by its name when it has no tag.
+    where: { farmId: ctx.farmId, OR: [{ tagId }, { tagId: null, nameIssuance: { name: tagId } }] },
     include: {
       ...pigInclude,
       weightRecords: { orderBy: { measuredAt: "desc" as const } },
-      breedingsAsSow: { orderBy: { crossingDate: "desc" as const }, include: { litter: true, boar: { select: { tagId: true } } } },
-      breedingsAsBoar: { orderBy: { crossingDate: "desc" as const }, include: { sow: { select: { tagId: true } } } },
+      breedingsAsSow: { orderBy: { crossingDate: "desc" as const }, include: { litter: true, boar: { select: { tagId: true, ...withName } } } },
+      breedingsAsBoar: { orderBy: { crossingDate: "desc" as const }, include: { sow: { select: { tagId: true, ...withName } } } },
       notes: { orderBy: { createdAt: "desc" as const }, include: { author: { select: { name: true } } } },
     },
   });
@@ -317,7 +329,7 @@ export async function getPigByTag(ctx: Ctx, tagId: string) {
     breedingHistory: safePig.breedingsAsSow.map((b) => ({
       id: b.id,
       crossingDate: b.crossingDate.toISOString(),
-      boarTag: b.boar?.tagId ?? null,
+      boarTag: b.boar ? displayTag(b.boar) : null,
       status: b.status,
       litter: b.litter
         ? { farrowedAt: b.litter.farrowedAt.toISOString(), bornAlive: b.litter.bornAlive, stillborn: b.litter.stillborn }
@@ -326,7 +338,7 @@ export async function getPigByTag(ctx: Ctx, tagId: string) {
     siredBreedings: safePig.breedingsAsBoar.map((b) => ({
       id: b.id,
       crossingDate: b.crossingDate.toISOString(),
-      sowTag: b.sow.tagId,
+      sowTag: displayTag(b.sow),
       status: b.status,
     })),
     offspring: offspring.map((o) => enrichPig(o, settings)),
@@ -356,6 +368,7 @@ const lineageSelect = {
   status: true,
   deletedAt: true,
   farmId: true,
+  ...withName,
 };
 
 type LineageRow = Prisma.PigGetPayload<{ select: typeof lineageSelect }>;
@@ -363,7 +376,7 @@ type LineageRow = Prisma.PigGetPayload<{ select: typeof lineageSelect }>;
 function toLineageNode(pig: LineageRow) {
   return {
     id: pig.id,
-    tagId: pig.tagId,
+    tagId: displayTag(pig),
     breed: pig.breed,
     sex: pig.sex as Sex,
     ageLabel: ageLabel(pig.dateOfBirth),
@@ -376,7 +389,7 @@ function toLineageNode(pig: LineageRow) {
 export async function getPigLineage(ctx: Ctx, tagId: string) {
   assertCan(ctx.role, "pig:view");
   const pig = await db.pig.findFirst({
-    where: { farmId: ctx.farmId, tagId },
+    where: { farmId: ctx.farmId, OR: [{ tagId }, { tagId: null, nameIssuance: { name: tagId } }] },
     select: { ...lineageSelect, motherId: true, fatherId: true, mother: { select: lineageSelect }, father: { select: lineageSelect } },
   });
   if (!pig) return null;
@@ -440,35 +453,51 @@ export async function searchPigOptions(ctx: Ctx, query: string, sex?: Sex) {
       deletedAt: null,
       diedAt: null,
       ...(sex ? { sex } : {}),
-      ...(query ? { tagId: { contains: query } } : {}),
+      ...(query
+        ? { OR: [{ tagId: { contains: query } }, { nameIssuance: { name: { contains: query.toUpperCase() } } }] }
+        : {}),
     },
-    select: { id: true, tagId: true, breed: true, sex: true, status: true },
+    select: { id: true, tagId: true, breed: true, sex: true, status: true, ...withName },
     orderBy: { tagId: "asc" },
     take: 12,
   });
-  return rows;
+  return rows.map(({ nameIssuance, ...r }) => ({
+    ...r,
+    name: nameIssuance?.name ?? null,
+    tagId: displayTag({ tagId: r.tagId, nameIssuance }),
+  }));
 }
 
-export async function suggestNextTagId(ctx: Ctx): Promise<string> {
+/** The name the next new pig would get. A preview: it reserves nothing. */
+export async function suggestNextName(ctx: Ctx): Promise<string> {
+  assertCan(ctx.role, "pig:view");
+  return peekNextName(db, ctx.farmId);
+}
+
+/** Whether a typed name is well-formed and still unissued on this farm. */
+export async function checkName(ctx: Ctx, name: string) {
+  assertCan(ctx.role, "pig:view");
+  return checkNameAvailable(db, ctx.farmId, name.trim().toUpperCase());
+}
+
+/** Names (and display tags) for a few pig ids, e.g. to pre-fill the parents of a new litter. */
+export async function getPigNames(ctx: Ctx, ids: string[]) {
   assertCan(ctx.role, "pig:view");
   const rows = await db.pig.findMany({
-    where: { farmId: ctx.farmId },
-    select: { tagId: true },
+    where: { farmId: ctx.farmId, id: { in: ids } },
+    select: { id: true, tagId: true, ...withName },
   });
-  let max = 0;
-  let prefix = "PIG-";
-  for (const { tagId } of rows) {
-    const m = tagId.match(/^([A-Za-z-]*)(\d+)$/);
-    if (m) {
-      const n = parseInt(m[2], 10);
-      if (n > max) {
-        max = n;
-        prefix = m[1];
-      }
-    }
-  }
-  const width = Math.max(3, String(max + 1).length);
-  return `${prefix}${String(max + 1).padStart(width, "0")}`;
+  return rows.map((r) => ({ id: r.id, name: r.nameIssuance?.name ?? null, tagId: displayTag(r) }));
+}
+
+/** A tag that starts with a name must start with the pig's own name. */
+function assertTagMatchesName(tag: string | null | undefined, name: string) {
+  const leading = leadingNameOfTag(tag);
+  if (leading && leading !== name)
+    throw new ServiceError(
+      "TAG_NAME_MISMATCH",
+      `A tag that starts with a pig name must start with this pig's own name (${name}), not ${leading}.`,
+    );
 }
 
 // ---------- mutations ----------
@@ -481,18 +510,33 @@ export async function createPig(ctx: Ctx, input: PigCreateInput) {
 
   const breed = input.breed;
 
-  const pig = await db.pig.create({
-    data: {
-      farmId: ctx.farmId,
-      tagId: input.tagId,
-      breed,
-      sex: input.sex,
-      dateOfBirth: input.dateOfBirth,
-      motherId: input.motherId || null,
-      fatherId: input.fatherId || null,
-      castrated: input.sex === "MALE" ? input.castrated ?? false : null,
-      breedingStock: input.breedingStock ?? false,
-    },
+  // The name the pig will carry: the one the person chose, else the one the tag starts with,
+  // else (null) the next free name.
+  const leading = leadingNameOfTag(input.tagId);
+  if (input.name && leading && leading !== input.name)
+    assertTagMatchesName(input.tagId, input.name);
+  const wantedName = input.name ?? leading;
+
+  // The pig, its permanent name, and its grandparent list are saved together:
+  // either all three exist or none do.
+  const pig = await db.$transaction(async (tx) => {
+    const created = await tx.pig.create({
+      data: {
+        farmId: ctx.farmId,
+        tagId: input.tagId,
+        breed,
+        sex: input.sex,
+        dateOfBirth: input.dateOfBirth,
+        motherId: input.motherId || null,
+        fatherId: input.fatherId || null,
+        castrated: input.sex === "MALE" ? input.castrated ?? false : null,
+        breedingStock: input.breedingStock ?? false,
+      },
+    });
+    if (wantedName) await claimName(tx, ctx.farmId, created.id, wantedName);
+    else await allocateNames(tx, ctx.farmId, [created.id], "RECOMMENDED");
+    await refreshGrandparents(tx, [created.id]);
+    return created;
   });
 
   if (input.weightKg) {
@@ -540,8 +584,14 @@ export async function updatePig(ctx: Ctx, pigId: string, input: PigUpdateInput) 
   const sex = input.sex ?? (existing.sex as Sex);
   if (sex === "FEMALE" && input.castrated)
     throw new ServiceError("INVALID_INPUT", "Female pigs cannot be castrated");
-  if (input.tagId && input.tagId !== existing.tagId)
+  if (input.tagId && input.tagId !== existing.tagId) {
     await assertUniqueTag(ctx.farmId, input.tagId, pigId);
+    // A tag that starts with a name must start with this pig's own name.
+    if (leadingNameOfTag(input.tagId)) {
+      const own = await db.nameIssuance.findUnique({ where: { pigId } });
+      if (own) assertTagMatchesName(input.tagId, own.name);
+    }
+  }
   if (input.motherId !== undefined || input.fatherId !== undefined) {
     await validateParents(
       ctx.farmId,
@@ -561,20 +611,26 @@ export async function updatePig(ctx: Ctx, pigId: string, input: PigUpdateInput) 
       throw new ServiceError("INVALID_INPUT", "Cannot change sex: pig has lineage or breeding records as the other sex");
   }
 
-  const updated = await db.pig.update({
-    where: { id: pigId },
-    data: {
-      ...(input.tagId !== undefined ? { tagId: input.tagId } : {}),
-      ...(input.breed !== undefined ? { breed: input.breed } : {}),
-      ...(input.sex !== undefined ? { sex: input.sex } : {}),
-      ...(input.dateOfBirth !== undefined ? { dateOfBirth: input.dateOfBirth } : {}),
-      ...(input.motherId !== undefined ? { motherId: input.motherId } : {}),
-      ...(input.fatherId !== undefined ? { fatherId: input.fatherId } : {}),
-      ...(input.castrated !== undefined ? { castrated: sex === "MALE" ? input.castrated : null } : {}),
-      ...(input.readyForCrossing !== undefined ? { readyForCrossing: input.readyForCrossing } : {}),
-      ...(input.breedingStock !== undefined ? { breedingStock: input.breedingStock } : {}),
-      ...(input.status !== undefined ? { status: input.status } : {}),
-    },
+  const parentsChanged = input.motherId !== undefined || input.fatherId !== undefined;
+  const updated = await db.$transaction(async (tx) => {
+    const row = await tx.pig.update({
+      where: { id: pigId },
+      data: {
+        ...(input.tagId !== undefined ? { tagId: input.tagId } : {}),
+        ...(input.breed !== undefined ? { breed: input.breed } : {}),
+        ...(input.sex !== undefined ? { sex: input.sex } : {}),
+        ...(input.dateOfBirth !== undefined ? { dateOfBirth: input.dateOfBirth } : {}),
+        ...(input.motherId !== undefined ? { motherId: input.motherId } : {}),
+        ...(input.fatherId !== undefined ? { fatherId: input.fatherId } : {}),
+        ...(input.castrated !== undefined ? { castrated: sex === "MALE" ? input.castrated : null } : {}),
+        ...(input.readyForCrossing !== undefined ? { readyForCrossing: input.readyForCrossing } : {}),
+        ...(input.breedingStock !== undefined ? { breedingStock: input.breedingStock } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+      },
+    });
+    // New parents change this pig's grandparents, and its children's.
+    if (parentsChanged) await refreshGrandparents(tx, [pigId]);
+    return row;
   });
 
   await syncStatus(pigId, settings);
@@ -582,7 +638,7 @@ export async function updatePig(ctx: Ctx, pigId: string, input: PigUpdateInput) 
     action: "UPDATE",
     entityType: "Pig",
     entityId: pigId,
-    summary: `Updated pig ${updated.tagId}`,
+    summary: `Updated pig ${updated.tagId ?? "(no tag)"}`,
     before: existing,
     after: input,
   });

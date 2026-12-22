@@ -3,6 +3,8 @@
  * market-ready growers, breeding-eligible gilts, sold/dead records. */
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { allocateNames } from "../src/server/services/name.service";
+import { repairAllGrandparents } from "../src/server/services/ancestry.service";
 
 const db = new PrismaClient();
 const DAY = 86_400_000;
@@ -82,6 +84,8 @@ async function main() {
         createdAt: daysAgo(Math.min(opts.ageDays, 400)),
       },
     });
+    // Every pig gets its permanent name as soon as it exists (see Nhoma-pig-naming-system.md).
+    await db.$transaction((tx) => allocateNames(tx, farm.id, [pig.id], "RECOMMENDED"));
     let lastId: string | null = null;
     for (const [kg, d] of opts.weights ?? []) {
       const wr = await db.weightRecord.create({
@@ -159,6 +163,9 @@ async function main() {
       data: { farmId: farm.id, userId: admin.id, action, entityType: "Pig", entityId: "seed", summary },
     });
   }
+
+  // Fill every pig's grandparent list from the parent links set above.
+  await db.$transaction((tx) => repairAllGrandparents(tx));
 
   console.log("Seed complete: 2 users, herd of", await db.pig.count(), "pigs.");
 }

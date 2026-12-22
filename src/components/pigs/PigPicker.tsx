@@ -8,10 +8,24 @@ import { Icon } from "@/components/ui/NhomaIcons";
 interface Option {
   id: string;
   tagId: string;
+  name: string | null;
   breed: string;
 }
 
-/** Async autocomplete for selecting a pig (parent, sow, boar) by tag ID. */
+/** What a picker holds: the pig's id, its 4-character name (e.g. A100) and its tag. */
+export interface PickedPig {
+  id: string;
+  tagId: string;
+  name?: string | null;
+}
+
+const toPicked = (o: Option): PickedPig => ({ id: o.id, tagId: o.tagId, name: o.name });
+
+/**
+ * Async autocomplete for selecting a pig (parent, sow, boar). Pigs are shown and
+ * searched by their 4-character name (A100); the tag is shown beside it when it
+ * differs. Only existing pigs can be picked, so a parent is always a valid pig.
+ */
 export function PigPicker({
   label,
   sex,
@@ -22,8 +36,8 @@ export function PigPicker({
 }: {
   label: string;
   sex?: Sex;
-  value: { id: string; tagId: string } | null;
-  onChange: (v: { id: string; tagId: string } | null) => void;
+  value: PickedPig | null;
+  onChange: (v: PickedPig | null) => void;
   placeholder?: string;
   excludeId?: string;
 }) {
@@ -59,7 +73,10 @@ export function PigPicker({
       <label className="field-label">{label}</label>
       {value ? (
         <div className="flex min-h-10 items-center gap-2 rounded-[10px] border border-rule-strong bg-raised px-3 py-1.5">
-          <span className="ear-tag">{value.tagId}</span>
+          <span className="ear-tag">{value.name ?? value.tagId}</span>
+          {value.name && value.tagId !== value.name && (
+            <span className="min-w-0 truncate font-tag text-[11px] text-ink-faint">{value.tagId}</span>
+          )}
           <button
             type="button"
             className="ml-auto text-ink-faint hover:text-overdue"
@@ -72,9 +89,9 @@ export function PigPicker({
       ) : (
         <input
           className="input"
-          placeholder={placeholder ?? "Type a tag ID…"}
+          placeholder={placeholder ?? "Type a name, e.g. A100…"}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => setQuery(e.target.value.toUpperCase())}
           onFocus={() => setOpen(true)}
           onKeyDown={(e) => {
             if (!open || options.length === 0) return;
@@ -83,7 +100,7 @@ export function PigPicker({
             else if (e.key === "Enter") {
               e.preventDefault();
               const o = options[highlight];
-              if (o) { onChange({ id: o.id, tagId: o.tagId }); setQuery(""); setOpen(false); }
+              if (o) { onChange(toPicked(o)); setQuery(""); setOpen(false); }
             } else if (e.key === "Escape") setOpen(false);
           }}
         />
@@ -99,12 +116,15 @@ export function PigPicker({
               type="button"
               className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm ${i === highlight ? "bg-sunken" : ""}`}
               onMouseEnter={() => setHighlight(i)}
-              onClick={() => { onChange({ id: o.id, tagId: o.tagId }); setQuery(""); setOpen(false); }}
+              onClick={() => { onChange(toPicked(o)); setQuery(""); setOpen(false); }}
             >
-              {/* Tag is the identifier and never shrinks; breed is secondary and
-                  ellipsizes so a narrow column can't overflow the panel. */}
-              <span className="ear-tag shrink-0">{o.tagId}</span>
-              <span className="min-w-0 truncate text-xs text-ink-soft">{o.breed}</span>
+              {/* The name is the identifier and never shrinks; tag and breed are secondary and
+                  ellipsize so a narrow column can't overflow the panel. */}
+              <span className="ear-tag shrink-0">{o.name ?? o.tagId}</span>
+              <span className="min-w-0 truncate text-xs text-ink-soft">
+                {o.name && o.tagId !== o.name ? `${o.tagId} · ` : ""}
+                {o.breed}
+              </span>
             </button>
           ))}
         </div>

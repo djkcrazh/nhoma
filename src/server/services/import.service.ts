@@ -26,6 +26,8 @@ import { assertCan } from "@/server/auth/permissions"; // raises an error if the
 import { logAudit } from "./audit.service"; // writes a row to the audit log
 import { getSettings } from "./settings.service";
 import { enrichPig, syncStatus, pigInclude, ServiceError } from "./pig.service";
+import { allocateNames } from "./name.service";
+import { refreshGrandparents } from "./ancestry.service";
 import { MAX_IMPORT_ROWS, importTxTimeoutMs } from "@/lib/import/columns";
 import { applyMapping, needsDateOrderConfirmation, needsNumberFormatConfirmation, type ImportMapping } from "@/lib/import/mapping";
 import { validateImportRows, type ExistingPig, type ImportRow, type RowResult } from "@/lib/import/validate";
@@ -89,8 +91,11 @@ export async function importPigs(
   });
   // Turn that list into a dict keyed by lower-cased tag (for case-insensitive lookups).
   // Python: `{p.tagId.lower(): ExistingPig(id=p.id, sex=p.sex, deleted=p.deletedAt is not None) for p in existing}`
+  // Pigs without a tag cannot be matched by tag, so they are left out.
   const existingByTag = new Map<string, ExistingPig>(
-    existing.map((p) => [p.tagId.toLowerCase(), { id: p.id, sex: p.sex, deleted: p.deletedAt !== null }]),
+    existing
+      .filter((p): p is typeof p & { tagId: string } => p.tagId !== null)
+      .map((p) => [p.tagId.toLowerCase(), { id: p.id, sex: p.sex, deleted: p.deletedAt !== null }]),
   );
 
   // Steps 4 and 5: the two PURE steps.
@@ -157,6 +162,13 @@ export async function importPigs(
           }
         }
 
+        // Give every new pig its permanent name, in one batch. Order: oldest pig first
+        // (ties keep file order), the same order the migration's backfill uses.
+        const dobOrder = valid
+          .map(({ data }, i) => ({ id: createdByTag.get(data.tagId.toLowerCase())!, dob: data.dateOfBirth, i }))
+          .sort((a, b) => (a.dob < b.dob ? -1 : a.dob > b.dob ? 1 : a.i - b.i));
+        await allocateNames(tx, ctx.farmId, dobOrder.map((p) => p.id), "IMPORT");
+
         // Notes for all pigs, in one query. `!` after a value tells the type checker "this is not None".
         const notes = valid.filter(({ data }) => data.notes);
         if (notes.length > 0) {
@@ -187,6 +199,10 @@ export async function importPigs(
             data: { motherId: resolve(r.motherTagId), fatherId: resolve(r.fatherTagId), currentWeightId },
           });
         }
+
+        // Grandparent lists come from the links, so they are computed once, after every
+        // link is saved. File order therefore never matters.
+        await refreshGrandparents(tx, [...createdByTag.values()]);
       },
       // Give the transaction a time budget that grows with the file size (see columns.ts).
       { timeout: importTxTimeoutMs(valid.length), maxWait: 10_000 },

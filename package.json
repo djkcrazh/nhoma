@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:db": "tsx scripts/import-smoke.ts",
+    "ancestry:check": "tsx scripts/ancestry-check.ts",
     "invite:create": "tsx prisma/create-invite.ts"
   },
   "dependencies": {

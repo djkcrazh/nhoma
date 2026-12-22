@@ -4,6 +4,7 @@ import { assertCan } from "@/server/auth/permissions";
 import { logAudit } from "./audit.service";
 import { getSettings } from "./settings.service";
 import { ServiceError, syncStatus } from "./pig.service";
+import { displayTag, withName } from "./pig-label";
 import { gestation } from "@/lib/domain/compute";
 
 export async function recordCrossing(
@@ -15,6 +16,7 @@ export async function recordCrossing(
 
   const sow = await db.pig.findFirst({
     where: { id: input.sowId, farmId: ctx.farmId, deletedAt: null },
+    include: withName,
   });
   if (!sow) throw new ServiceError("NOT_FOUND", "Sow not found");
   if (sow.sex !== "FEMALE")
@@ -26,7 +28,7 @@ export async function recordCrossing(
     where: { sowId: sow.id, status: "ACTIVE", farmId: ctx.farmId },
   });
   if (active)
-    throw new ServiceError("INVALID_INPUT", `${sow.tagId} already has an active pregnancy`);
+    throw new ServiceError("INVALID_INPUT", `${displayTag(sow)} already has an active pregnancy`);
 
   if (input.boarId) {
     const boar = await db.pig.findFirst({
@@ -54,7 +56,7 @@ export async function recordCrossing(
     action: "BREEDING",
     entityType: "Pig",
     entityId: sow.id,
-    summary: `Crossed ${sow.tagId}; due ${g.expectedFarrowingDate.toISOString().slice(0, 10)}`,
+    summary: `Crossed ${displayTag(sow)}; due ${g.expectedFarrowingDate.toISOString().slice(0, 10)}`,
     after: input,
   });
   return breeding;
@@ -68,7 +70,7 @@ export async function recordFarrowing(
   const settings = await getSettings(ctx.farmId);
   const breeding = await db.breeding.findFirst({
     where: { id: input.breedingId, farmId: ctx.farmId },
-    include: { sow: true, litter: true },
+    include: { sow: { include: withName }, litter: true },
   });
   if (!breeding) throw new ServiceError("NOT_FOUND", "Breeding record not found");
   if (breeding.status !== "ACTIVE")
@@ -93,7 +95,7 @@ export async function recordFarrowing(
     action: "FARROW",
     entityType: "Pig",
     entityId: breeding.sowId,
-    summary: `${breeding.sow.tagId} farrowed: ${input.bornAlive} alive, ${input.stillborn} stillborn`,
+    summary: `${displayTag(breeding.sow)} farrowed: ${input.bornAlive} alive, ${input.stillborn} stillborn`,
     after: input,
   });
   return { litter, sow: breeding.sow };
@@ -104,7 +106,7 @@ export async function closeBreeding(ctx: Ctx, breedingId: string, status: "FAILE
   const settings = await getSettings(ctx.farmId);
   const breeding = await db.breeding.findFirst({
     where: { id: breedingId, farmId: ctx.farmId },
-    include: { sow: true },
+    include: { sow: { include: withName } },
   });
   if (!breeding) throw new ServiceError("NOT_FOUND", "Breeding record not found");
   if (breeding.status !== "ACTIVE")
@@ -116,7 +118,7 @@ export async function closeBreeding(ctx: Ctx, breedingId: string, status: "FAILE
     action: "BREEDING",
     entityType: "Pig",
     entityId: breeding.sowId,
-    summary: `Pregnancy for ${breeding.sow.tagId} marked ${status.toLowerCase()}`,
+    summary: `Pregnancy for ${displayTag(breeding.sow)} marked ${status.toLowerCase()}`,
     before: { status: "ACTIVE" },
     after: { status },
   });
@@ -128,8 +130,8 @@ export async function listActivePregnancies(ctx: Ctx) {
   const rows = await db.breeding.findMany({
     where: { farmId: ctx.farmId, status: "ACTIVE" },
     include: {
-      sow: { select: { id: true, tagId: true, breed: true } },
-      boar: { select: { tagId: true } },
+      sow: { select: { id: true, tagId: true, breed: true, ...withName } },
+      boar: { select: { tagId: true, ...withName } },
     },
   });
   return rows
@@ -138,10 +140,10 @@ export async function listActivePregnancies(ctx: Ctx) {
       return {
         id: b.id,
         sowId: b.sow.id,
-        sowTag: b.sow.tagId,
+        sowTag: displayTag(b.sow),
         sowBreed: b.sow.breed,
         boarId: b.boarId,
-        boarTag: b.boar?.tagId ?? null,
+        boarTag: b.boar ? displayTag(b.boar) : null,
         crossingDate: b.crossingDate.toISOString(),
         daysPregnant: g.daysPregnant,
         daysRemaining: g.daysRemaining,
@@ -196,11 +198,11 @@ export async function listRecentLitters(ctx: Ctx, limit = 10) {
     where: { farmId: ctx.farmId },
     orderBy: { farrowedAt: "desc" },
     take: limit,
-    include: { breeding: { include: { sow: { select: { tagId: true } } } } },
+    include: { breeding: { include: { sow: { select: { tagId: true, ...withName } } } } },
   });
   return rows.map((l) => ({
     id: l.id,
-    sowTag: l.breeding.sow.tagId,
+    sowTag: displayTag(l.breeding.sow),
     farrowedAt: l.farrowedAt.toISOString(),
     bornAlive: l.bornAlive,
     stillborn: l.stillborn,
