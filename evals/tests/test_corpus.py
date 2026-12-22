@@ -27,8 +27,10 @@ def test_split_is_stable_and_roughly_70_30():
 def test_the_corpus_contains_the_known_gaps_and_the_stress_features():
     cases = build_corpus()
     reasons = Counter(r for c in cases for r in c.gap_reasons)
-    assert reasons["date:dd/MM/yy"] > 0           # the two-digit year seen in the real report
+    assert reasons["title_row"] > 0               # a title line above the headers: still unreadable today
+    assert not [r for r in reasons if r.startswith("date:")]   # every date style in the corpus is supported now
     tags = {t for c in cases for t in c.tags}
+    assert "date:dd/MM/yy" in tags                # the two-digit year seen in the real report is still in the corpus
     assert {"lb", "eu_numbers", "semicolon", "ragged_rows", "unseen_headers", "enc:cp1252", "enc:utf-8-sig"} <= tags
     assert any(c.supported for c in cases) and any(not c.supported for c in cases)
 

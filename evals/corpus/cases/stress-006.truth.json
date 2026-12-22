@@ -9,12 +9,9 @@
   "unseen_headers",
   "ragged_rows",
   "no_weight",
-  "junk_columns",
-  "GAP"
+  "junk_columns"
  ],
- "gap_reasons": [
-  "date:dd-MMM-yy"
- ],
+ "gap_reasons": [],
  "encoding": "utf-8",
  "style": {
   "date_fmt": "dd-MMM-yy",
@@ -77,7 +74,7 @@
     "Female": "FEMALE",
     "Male": "MALE"
    },
-   "dateFormat": "iso",
+   "dateFormat": "dd-MMM-yy",
    "dateFormatConfirmed": true,
    "weightUnit": "kg",
    "numberFormat": "en",

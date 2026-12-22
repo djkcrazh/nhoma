@@ -70,10 +70,14 @@ JUNK_HEADERS = ["Pen", "Colour", "S/N", "Location",
 # 2. DATES
 # --------------------------------------------------------------------------------------------
 # Names match the TypeScript importer's DATE_FORMATS where it has one.
-SUPPORTED_DATE_FORMATS = ["iso", "dd/MM/yyyy", "MM/dd/yyyy", "dd.MM.yyyy", "yyyy/MM/dd"]
-# Formats real farms use that the importer CANNOT read today. The corpus includes them on purpose:
-# they measure a known gap. (dd/MM/yy is in the real sample report from Ningo-Prampram Farms.)
-GAP_DATE_FORMATS = ["dd-MM-yyyy", "dd/MM/yy", "dd-MMM-yy", "d MMM yyyy"]
+SUPPORTED_DATE_FORMATS = ["iso", "dd/MM/yyyy", "MM/dd/yyyy", "dd.MM.yyyy", "yyyy/MM/dd",
+                          # Added in Phase 3 (they were the "gap" styles in the Phase 2 results).
+                          # dd/MM/yy is in the real sample report from Ningo-Prampram Farms.
+                          "dd-MM-yyyy", "dd/MM/yy", "dd-MMM-yy", "d MMM yyyy"]
+# Formats real farms use that the importer CANNOT read today. Empty now: the four styles that used to
+# be listed here (and made 15 of the 100 files unreadable) are supported. Add a style here when you
+# put one in the corpus before the importer can read it; those files are then reported separately.
+GAP_DATE_FORMATS: list[str] = []
 
 
 def format_date(d: datetime.date, fmt: str) -> str:

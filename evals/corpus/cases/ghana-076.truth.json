@@ -6,12 +6,9 @@
   "date:dd-MM-yyyy",
   "sex:f_m",
   "enc:cp1252",
-  "unseen_headers",
-  "GAP"
+  "unseen_headers"
  ],
- "gap_reasons": [
-  "date:dd-MM-yyyy"
- ],
+ "gap_reasons": [],
  "encoding": "cp1252",
  "style": {
   "date_fmt": "dd-MM-yyyy",
@@ -74,7 +71,7 @@
     "F": "FEMALE",
     "M": "MALE"
    },
-   "dateFormat": "iso",
+   "dateFormat": "dd-MM-yyyy",
    "dateFormatConfirmed": true,
    "weightUnit": "kg",
    "numberFormat": "en",

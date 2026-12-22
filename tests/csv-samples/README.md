@@ -20,9 +20,9 @@ the "Testing" section of the root README).
 
 `03/04/2024` is 3 April in most of the world and March 4 in the US, so the
 importer never decides this on its own. Any day/month-ambiguous format
-(`dd/MM/yyyy`, `MM/dd/yyyy`, and the dotted versions) needs a person to pick one,
+(`dd/MM/yyyy`, `MM/dd/yyyy`, and the dotted, dashed and two-digit-year versions) needs a person to pick one,
 and the server refuses to write pigs until they have. ISO (`2026-01-15`),
-year-first (`2026/01/15`) and Chinese (`2026年1月15日`) dates are never ambiguous.
+year-first (`2026/01/15`), Chinese (`2026年1月15日`) and spelled-out-month (`15 Jan 2026`, `15-Jan-26`) dates are never ambiguous.
 
 ## The number rule
 

@@ -7,12 +7,9 @@
   "sex:sow_boar",
   "enc:utf-8-sig",
   "unseen_headers",
-  "blank_rows",
-  "GAP"
+  "blank_rows"
  ],
- "gap_reasons": [
-  "date:dd-MM-yyyy"
- ],
+ "gap_reasons": [],
  "encoding": "utf-8-sig",
  "style": {
   "date_fmt": "dd-MM-yyyy",
@@ -75,7 +72,7 @@
     "Boar": "MALE",
     "Barrow": "MALE"
    },
-   "dateFormat": "iso",
+   "dateFormat": "dd-MM-yyyy",
    "dateFormatConfirmed": true,
    "weightUnit": "kg",
    "numberFormat": "en",

@@ -69,7 +69,7 @@ invents an answer key.
   how many headers the baseline has never seen) are **my guesses**, not measurements. Replace them with real
   numbers as soon as there are real files.
 - The only hard evidence so far: the real weekly report uses a two-digit year (`01/06/26`), which is why
-  `dd/MM/yy` is in the corpus as a known gap.
+  `dd/MM/yy` is in the corpus (it was a known gap until Phase 3 taught the importer to read it).
 - The "unseen" header list is written by me, so it is only as hard as my imagination. A proposer that
   aces it has beaten my list, not necessarily real farms.
 - The simulated human is always correct and never gets tired.
@@ -80,9 +80,9 @@ invents an answer key.
 |---|---|
 | Headers the baseline was taught | **100%** mapped correctly |
 | Headers it was **not** taught | **0%** (by construction: it only looks names up in a list) |
-| Imports perfect if the human fixes only what is flagged | ~46% |
+| Imports perfect if the human fixes only what is flagged | ~43% |
 | ...if the human also checks every column | 100%, at ~3.7 actions per file |
-| Files the importer cannot read at all today | 15 of 100 (date styles it has no name for, a title line above the headers) |
+| Files the importer cannot read at all today | 3 of 100 (a title line above the headers). Phase 2 had 15: 12 were date styles, fixed in Phase 3 |
 
 Do **not** quote the overall "60% of columns right" as the baseline's quality: it is mostly a
 consequence of the unseen-header share assumed above. The **unseen** row is the target for an AI proposer.
@@ -95,8 +95,9 @@ consequence of the unseen-header share assumed above. The **unseen** row is the 
 2. **A hole in the importer's own safety net (fixed).** A mapping that named a column the file does not
    have was reported as fine and silently read blank cells. A person cannot cause that, but a saved
    template meeting a changed file, or an AI inventing a header, can. The check now flags `unknownColumn`.
-3. **Date styles the importer cannot read**: `dd-MM-yyyy`, `dd/MM/yy` (in the real report), `dd-MMM-yy`,
-   `d MMM yyyy`. A closed set of transforms means no proposer can fix these; a new transform is needed.
+3. **Date styles the importer could not read** (fixed in Phase 3): `dd-MM-yyyy`, `dd/MM/yy` (in the real
+   report), `dd-MMM-yy`, `d MMM yyyy`. A closed set of transforms means no proposer could fix these; the
+   importer needed new formats. A two-digit year is read as 20yy. Day/month-ambiguous ones still need a person to confirm.
 4. A common header (`Mother ID`) was missing from the guesser's alias list.
 
 ## Layout
