@@ -313,6 +313,7 @@ export function QuickAddModal() {
               id="qa-tag"
               className={`input font-tag ${errors.tagId ? "input-error" : ""}`}
               value={tagId}
+              maxLength={128}
               onChange={(e) => onTagChange(e.target.value)}
               autoComplete="off"
               aria-describedby="qa-tag-help"

@@ -93,6 +93,13 @@ FROM (
 -- Step 2: every remaining pig (including sold, dead and soft-deleted pigs) gets
 -- the lowest free ordinals on its farm, in date-of-birth order, then creation
 -- time, then id. Ordinals already used in step 1 are skipped.
+-- The tables above are brand new and have no statistics, so Postgres guesses badly and
+-- merge-joins the unnamed pigs to the free names on farm alone, then filters on the row
+-- number. That is quadratic: 31 seconds, and the Pig table locked, for one 20,000-pig farm.
+-- Turning merge joins off for this transaction makes it hash-join on (farm, row number):
+-- 0.4 seconds for the same farm.
+SET LOCAL enable_mergejoin = off;
+
 WITH unnamed AS (
   SELECT
     p."id", p."farmId",

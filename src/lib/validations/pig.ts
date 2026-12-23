@@ -25,7 +25,10 @@ export const pigCreateSchema = z
       .string()
       .trim()
       .min(1, "Tag ID is required")
-      // No maximum length: the tag format may grow (e.g. 16 characters) in the future.
+      // A generous cap, not the tag format's length (14 today, maybe 16 one day). It keeps
+      // a pasted blob from reaching the database, where a tag over about 2.7 KB is refused
+      // by the unique index with an unhelpful error.
+      .max(128, "Tag ID can be at most 128 characters")
       .regex(/^[A-Za-z0-9-_]+$/, "Letters, numbers, dashes only"),
     // The pig's permanent 4-character name, e.g. "A100". Optional: when left out the
     // next free name is issued (or the name at the start of the tag, if it has one).
@@ -53,7 +56,7 @@ export const pigCreateSchema = z
 
 export const pigUpdateSchema = z
   .object({
-    tagId: z.string().trim().min(1).regex(/^[A-Za-z0-9-_]+$/).optional(), // no maximum length
+    tagId: z.string().trim().min(1).max(128, "Tag ID can be at most 128 characters").regex(/^[A-Za-z0-9-_]+$/).optional(),
     breed: z.string().trim().min(1).max(64).optional(),
     sex: sexSchema.optional(),
     dateOfBirth: dateNotFuture.optional(),

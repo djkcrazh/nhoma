@@ -35,7 +35,7 @@ async function freeOrdinals(client: Queryable, farmId: string, limit: number): P
   return rows.map((r) => Number(r.ordinal));
 }
 
-async function lockFarmNames(tx: Prisma.TransactionClient, farmId: string) {
+export async function lockFarmNames(tx: Prisma.TransactionClient, farmId: string) {
   // Queue behind any other allocator for this farm until our transaction ends.
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"nhoma-names:" + farmId}, 0))`;
 }

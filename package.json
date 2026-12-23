@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "test:db": "tsx scripts/import-smoke.ts",
     "ancestry:check": "tsx scripts/ancestry-check.ts",
+    "names:backfill": "tsx scripts/name-backfill.ts",
     "invite:create": "tsx prisma/create-invite.ts"
   },
   "dependencies": {
