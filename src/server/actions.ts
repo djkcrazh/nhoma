@@ -11,7 +11,8 @@ import * as settings from "@/server/services/settings.service";
 import * as notifications from "@/server/services/notification.service";
 import * as breeds from "@/server/services/breed.service";
 import { db } from "@/server/db";
-import { displayTag, withName } from "@/server/services/pig-label";
+import { displayTag } from "@/server/services/pig-label";
+import * as relatedness from "@/server/services/relatedness.service";
 import { logAudit } from "@/server/services/audit.service";
 import {
   pigCreateSchema, pigUpdateSchema, weightCreateSchema, breedingCreateSchema,
@@ -56,7 +57,7 @@ export async function createPigAction(input: unknown) {
     const data = pigCreateSchema.parse(input);
     const pig = await pigs.createPig(ctx, data);
     revalidateAll();
-    return { id: pig.id, tagId: pig.tagId ?? "" };
+    return { id: pig.id, tagId: displayTag(pig) };
   });
 }
 
@@ -123,7 +124,7 @@ export async function getPigLineageAction(tagId: string) {
   });
 }
 
-/** The lowest unissued name: pre-fills the Name field of the Add pig form. Reserves nothing. */
+/** The lowest free A100-style name: pre-fills the Name field of the Add pig form. Reserves nothing. */
 export async function suggestNameAction() {
   return run(async () => {
     const ctx = await requireCtx();
@@ -131,11 +132,19 @@ export async function suggestNameAction() {
   });
 }
 
-/** Is a typed name well-formed and still free on this farm? */
-export async function checkNameAction(name: string) {
+/** Is a typed name still free on this farm? `excludePigId` is the pig being edited. */
+export async function checkNameAction(name: string, excludePigId?: string) {
   return run(async () => {
     const ctx = await requireCtx();
-    return pigs.checkName(ctx, name);
+    return pigs.checkName(ctx, name, excludePigId);
+  });
+}
+
+/** Are a sow and a boar too closely related to breed? Shown as a warning before saving. */
+export async function checkRelatednessAction(sowId: string, boarId: string) {
+  return run(async () => {
+    const ctx = await requireCtx();
+    return relatedness.getPairRelatedness(ctx, sowId, boarId);
   });
 }
 
@@ -255,7 +264,7 @@ export async function addNoteAction(input: unknown) {
     const ctx = await requireCtx();
     assertCan(ctx.role, "note:create");
     const data = noteCreateSchema.parse(input);
-    const pig = await db.pig.findFirst({ where: { id: data.pigId, farmId: ctx.farmId }, include: withName });
+    const pig = await db.pig.findFirst({ where: { id: data.pigId, farmId: ctx.farmId } });
     if (!pig) throw new pigs.ServiceError("NOT_FOUND", "Pig not found");
     await db.note.create({
       data: { farmId: ctx.farmId, pigId: data.pigId, authorId: ctx.userId, body: data.body },

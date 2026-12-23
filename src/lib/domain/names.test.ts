@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   NAME_COUNT,
-  composeTag,
   NAME_LETTERS,
+  composeTag,
   isValidName,
-  leadingNameOfTag,
   nameToOrdinal,
   ordinalToName,
+  suggestNextName,
 } from "./names";
 
 describe("pig names", () => {
@@ -61,17 +61,32 @@ describe("pig names", () => {
     // a parent whose name is not valid counts as unknown
     expect(composeTag("E100", "PIG-014", "B100")).toBe("E100-XXXX-B100");
     expect(composeTag("E100", "PIG-014", "")).toBe("E100");
+    // a free-form name works when it is made of tag-safe characters...
+    expect(composeTag("Bella", "A100", "B100")).toBe("Bella-A100-B100");
+    // ...and gives no recommendation when it is not (spaces, apostrophes, dashes)
+    expect(composeTag("Big Red", "A100", "B100")).toBe("");
+    expect(composeTag("Ama's", "A100", "B100")).toBe("");
+    expect(composeTag("Red-2", "A100", "B100")).toBe("");
+    expect(composeTag("", "A100", "B100")).toBe("");
     // 12 letters and digits plus two dashes
     expect(composeTag("C100", "A100", "B100")).toHaveLength(14);
   });
 
-  it("reads the leading name of a tag, only when valid", () => {
-    expect(leadingNameOfTag("C100-A100-B100")).toBe("C100");
-    expect(leadingNameOfTag("A100")).toBe("A100");
-    expect(leadingNameOfTag("E100-A100-XXXX")).toBe("E100");
-    expect(leadingNameOfTag("PIG-014")).toBeNull();
-    expect(leadingNameOfTag("X100-A100-B100")).toBeNull();
-    expect(leadingNameOfTag("")).toBeNull();
-    expect(leadingNameOfTag(null)).toBeNull();
+  it("suggests the lowest free name, ignoring case and names outside the scheme", () => {
+    expect(suggestNextName([])).toBe("A100");
+    expect(suggestNextName(["A100", "B100"])).toBe("C100");
+    expect(suggestNextName(["a100", " b100 "])).toBe("C100");
+    expect(suggestNextName(["Bella", "PIG-014", "I100", "A99"])).toBe("A100");
+    // a gap is filled before anything higher
+    expect(suggestNextName(["A100", "C100"])).toBe("B100");
+    // taking a high name does not move the suggestion
+    expect(suggestNextName(["A100", "Z999"])).toBe("B100");
+  });
+
+  it("goes back to the lowest free name once the highest is taken", () => {
+    const all = Array.from({ length: NAME_COUNT }, (_, i) => ordinalToName(i));
+    expect(suggestNextName(all.slice(1))).toBe("A100");
+    expect(suggestNextName(all.filter((n) => n !== "K250"))).toBe("K250");
+    expect(suggestNextName(all)).toBeNull();
   });
 });

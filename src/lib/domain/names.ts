@@ -1,12 +1,16 @@
-// Pig names: one letter + a three-digit number, such as "A100".
-// See Nhoma-pig-naming-system.md. Pure functions only (no database).
+// Pig names. See Nhoma-pig-naming-system.md. Pure functions only (no database).
 //
-// The alphabet skips I and O (they look like 1 and 0) and X (reserved to mean
-// "unknown parent"), which leaves 23 letters. With numbers 100..999 that is
-// 23 * 900 = 20,700 names per farm. Issue order runs through the letters first:
-// A100, B100, ... Z100, A101, ... Z999. A name's position in that order is its
-// "ordinal", 0..20699. Keep these constants in step with the CHECK constraints
-// in prisma/migrations/20261222190000_name_issuance_grandparents_optional_tag.
+// A pig's name is an OPTIONAL, free-text label (Pig.name, up to 64 characters, unique per
+// farm when set). Nothing about lineage depends on it: parents are linked by id.
+//
+// Some farms want a scheme, so the Add pig form SUGGESTS names in this one:
+// one letter + a three-digit number, such as "A100". The alphabet skips I and O (they look
+// like 1 and 0) and X (reserved to mean "unknown parent" inside a tag), leaving 23 letters.
+// With numbers 100..999 that is 23 * 900 = 20,700 names. Suggestions run through the letters
+// first: A100, B100, ... Z100, A101, ... Z999. A person can always type something else.
+
+export const MAX_NAME_LENGTH = 64;
+export const MAX_TAG_LENGTH = 128;
 
 export const NAME_LETTERS = "ABCDEFGHJKLMNPQRSTUVWYZ";
 export const NAME_FIRST_NUMBER = 100;
@@ -43,9 +47,12 @@ export const UNKNOWN_PARENT = "XXXX";
  *   no parents known      ->  A100
  *   both known            ->  C100-A100-B100
  *   one known             ->  E100-A100-XXXX   or   E100-XXXX-B100
- * A parent name that is not a valid name counts as unknown.
+ * A parent name that is not an A100-style name counts as unknown, so free-form names never
+ * leak into someone else's tag. If the pig's own name has characters a tag cannot hold
+ * (a space, an apostrophe) there is no recommendation and the tag is left to the person.
  */
 export function composeTag(name: string, sireName?: string | null, damName?: string | null): string {
+  if (!/^[A-Za-z0-9_]+$/.test(name)) return "";
   const sire = sireName && isValidName(sireName) ? sireName : null;
   const dam = damName && isValidName(damName) ? damName : null;
   if (!sire && !dam) return name;
@@ -53,12 +60,17 @@ export function composeTag(name: string, sireName?: string | null, damName?: str
 }
 
 /**
- * The part of a tag before its first dash, if (and only if) it is a valid name.
- * Used to VALIDATE a typed tag against the pig's own name. It must never be
- * used to learn anything about a pig's parents.
+ * The name to pre-fill for the next pig: the lowest name in the scheme that nobody has.
+ * It always takes the lowest free one, so if Z999 is taken the suggestion goes back to the
+ * lowest gap. Names that do not follow the scheme ("Bella") never block a suggestion, and
+ * comparison ignores case. Returns null when all 20,700 are taken.
  */
-export function leadingNameOfTag(tag: string | null | undefined): string | null {
-  if (!tag) return null;
-  const first = tag.split("-")[0];
-  return isValidName(first) ? first : null;
+export function suggestNextName(taken: Iterable<string>): string | null {
+  const used = new Set<number>();
+  for (const name of taken) {
+    const upper = name.trim().toUpperCase();
+    if (isValidName(upper)) used.add(nameToOrdinal(upper));
+  }
+  for (let i = 0; i < NAME_COUNT; i++) if (!used.has(i)) return ordinalToName(i);
+  return null;
 }

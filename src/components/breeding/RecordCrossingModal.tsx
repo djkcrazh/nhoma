@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/Modal";
-import { PigPicker } from "@/components/pigs/PigPicker";
-import { recordCrossingAction } from "@/server/actions";
+import { PigPicker, type PickedPig } from "@/components/pigs/PigPicker";
+import { checkRelatednessAction, recordCrossingAction } from "@/server/actions";
 
 export function RecordCrossingModal({
   open,
@@ -14,11 +14,33 @@ export function RecordCrossingModal({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  presetSow?: { id: string; tagId: string } | null;
+  presetSow?: PickedPig | null;
 }) {
   const router = useRouter();
-  const [sow, setSow] = useState<{ id: string; tagId: string } | null>(presetSow ?? null);
-  const [boar, setBoar] = useState<{ id: string; tagId: string } | null>(null);
+  const [sow, setSow] = useState<PickedPig | null>(presetSow ?? null);
+  const [boar, setBoar] = useState<PickedPig | null>(null);
+  // Set when the family tree says the pair is too closely related (see lib/domain/relatedness.ts).
+  const [relation, setRelation] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const lastCheck = useRef(0);
+
+  // Ask the server whenever both pigs are chosen; ignore an answer for an older pair.
+  async function checkPair(nextSow: PickedPig | null, nextBoar: PickedPig | null) {
+    const ticket = ++lastCheck.current;
+    setRelation(null);
+    if (!nextSow || !nextBoar) return;
+    const res = await checkRelatednessAction(nextSow.id, nextBoar.id);
+    if (ticket !== lastCheck.current) return;
+    if (res.ok && res.data.related) setRelation(res.data.description ?? "closely related");
+  }
+  function pickSow(v: PickedPig | null) {
+    setSow(v);
+    checkPair(v, boar);
+  }
+  function pickBoar(v: PickedPig | null) {
+    setBoar(v);
+    checkPair(sow, v);
+  }
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [busy, setBusy] = useState(false);
 
@@ -29,18 +51,24 @@ export function RecordCrossingModal({
       toast.error("Choose a sow");
       return;
     }
+    if (relation && !reason.trim()) {
+      toast.error("Enter a reason to breed a closely related pair");
+      return;
+    }
     setBusy(true);
     const res = await recordCrossingAction({
       sowId: sow.id,
       boarId: boar?.id ?? null,
       crossingDate: date,
+      overrideReason: relation ? reason.trim() : undefined,
     });
     setBusy(false);
     if (!res.ok) {
+      if (res.code === "TOO_RELATED") setRelation((r) => r ?? "closely related");
       toast.error(res.error);
       return;
     }
-    toast.success(`${sow.tagId} crossed — due ${due.toLocaleDateString("en", { month: "short", day: "numeric" })}`);
+    toast.success(`${sow.name ?? sow.tagId} crossed — due ${due.toLocaleDateString("en", { month: "short", day: "numeric" })}`);
     router.refresh();
     onOpenChange(false);
   }
@@ -53,14 +81,32 @@ export function RecordCrossingModal({
       subtitle="Gestation runs exactly 114 days from the crossing date"
     >
       <div className="space-y-4">
-        <PigPicker label="Sow (female)" sex="FEMALE" value={sow} onChange={setSow} />
+        <PigPicker label="Sow (female)" sex="FEMALE" value={sow} onChange={pickSow} />
         <PigPicker
           label="Boar — optional (AI / off-farm allowed)"
           sex="MALE"
           value={boar}
-          onChange={setBoar}
+          onChange={pickBoar}
           excludeId={sow?.id}
         />
+        {relation && (
+          <div role="alert" className="space-y-2 rounded-lg border border-overdue bg-sunken p-3.5 text-sm">
+            <p className="font-semibold text-overdue">Too closely related</p>
+            <p className="text-ink-soft">
+              {sow?.name ?? sow?.tagId} and {boar?.name ?? boar?.tagId} are {relation}. Pairs that share an ancestor
+              within 4 generations in total are not bred. You can still record it with a reason.
+            </p>
+            <label className="field-label" htmlFor="rc-reason">Reason to breed anyway</label>
+            <textarea
+              id="rc-reason"
+              className="input min-h-16 resize-y"
+              value={reason}
+              maxLength={500}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="e.g. no other boar available; breeding to a related line on purpose"
+            />
+          </div>
+        )}
         <div>
           <label className="field-label" htmlFor="rc-date">Crossing date</label>
           <input
@@ -83,7 +129,7 @@ export function RecordCrossingModal({
             Cancel
           </button>
           <button className="btn btn-primary" onClick={submit} disabled={busy || !sow}>
-            {busy ? "Saving…" : "Record crossing"}
+            {busy ? "Saving…" : relation ? "Record anyway" : "Record crossing"}
           </button>
         </div>
       </div>

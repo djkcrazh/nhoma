@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { NAME_PATTERN } from "@/lib/domain/names";
+import { MAX_NAME_LENGTH, MAX_TAG_LENGTH } from "@/lib/domain/names";
 
 export const sexSchema = z.enum(["MALE", "FEMALE"]);
 
@@ -19,25 +19,27 @@ const dateNotFuture = z.coerce.date().refine((d) => d.getTime() <= Date.now() + 
   message: "Date cannot be in the future",
 });
 
+// A blank text box means "not given".
+const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+const blankToNull = (v: unknown) => (typeof v === "string" && v.trim() === "" ? null : v);
+
+// A generous cap, not the tag format's length (14 today, maybe 16 one day). It keeps a pasted
+// blob from reaching the database, where a tag over about 2.7 KB is refused by the unique
+// index with an unhelpful error.
+const tagField = z
+  .string()
+  .trim()
+  .max(MAX_TAG_LENGTH, `Tag ID can be at most ${MAX_TAG_LENGTH} characters`)
+  .regex(/^[A-Za-z0-9-_]+$/, "Letters, numbers, dashes only");
+
+// A name is free text: "A100", "Bella", anything. It only has to fit and be unique on the farm.
+const nameField = z.string().trim().max(MAX_NAME_LENGTH, `A name can be at most ${MAX_NAME_LENGTH} characters`);
+
 export const pigCreateSchema = z
   .object({
-    tagId: z
-      .string()
-      .trim()
-      .min(1, "Tag ID is required")
-      // A generous cap, not the tag format's length (14 today, maybe 16 one day). It keeps
-      // a pasted blob from reaching the database, where a tag over about 2.7 KB is refused
-      // by the unique index with an unhelpful error.
-      .max(128, "Tag ID can be at most 128 characters")
-      .regex(/^[A-Za-z0-9-_]+$/, "Letters, numbers, dashes only"),
-    // The pig's permanent 4-character name, e.g. "A100". Optional: when left out the
-    // next free name is issued (or the name at the start of the tag, if it has one).
-    name: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(NAME_PATTERN, "A name is one letter (not I, O or X) and three digits from 100, like A100")
-      .optional(),
+    // Optional, but a pig needs a tag or a name (checked below).
+    tagId: z.preprocess(blankToUndefined, tagField.optional()),
+    name: z.preprocess(blankToUndefined, nameField.optional()),
     breed: z.string().trim().min(1, "Breed is required").max(64),
     sex: sexSchema,
     dateOfBirth: dateNotFuture,
@@ -52,11 +54,16 @@ export const pigCreateSchema = z
     if (v.sex === "FEMALE" && v.castrated) {
       ctx.addIssue({ code: "custom", path: ["castrated"], message: "Female pigs cannot be castrated" });
     }
+    if (!v.tagId && !v.name) {
+      ctx.addIssue({ code: "custom", path: ["tagId"], message: "Tag ID is required" });
+    }
   });
 
 export const pigUpdateSchema = z
   .object({
-    tagId: z.string().trim().min(1).max(128, "Tag ID can be at most 128 characters").regex(/^[A-Za-z0-9-_]+$/).optional(),
+    // null clears it. A pig must keep a tag or a name (checked in the service).
+    tagId: z.preprocess(blankToNull, tagField.nullable().optional()),
+    name: z.preprocess(blankToNull, nameField.nullable().optional()),
     breed: z.string().trim().min(1).max(64).optional(),
     sex: sexSchema.optional(),
     dateOfBirth: dateNotFuture.optional(),
@@ -92,6 +99,8 @@ export const breedingCreateSchema = z.object({
   sowId: z.string().min(1, "Sow is required"),
   boarId: z.string().optional().nullable(),
   crossingDate: dateNotFuture,
+  // Needed only when the pair is too closely related and the person goes ahead anyway.
+  overrideReason: z.string().trim().max(500).optional().nullable(),
 });
 
 export const farrowSchema = z.object({

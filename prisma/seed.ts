@@ -3,8 +3,7 @@
  * market-ready growers, breeding-eligible gilts, sold/dead records. */
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { allocateNames } from "../src/server/services/name.service";
-import { repairAllGrandparents } from "../src/server/services/ancestry.service";
+import { ordinalToName } from "../src/lib/domain/names";
 
 const db = new PrismaClient();
 const DAY = 86_400_000;
@@ -61,6 +60,7 @@ async function main() {
     return;
   }
 
+  let nameSeq = 0;
   async function addPig(opts: {
     tagId: string; breed: string; sex: "MALE" | "FEMALE"; ageDays: number;
     motherId?: string; fatherId?: string; weights?: [number, number][]; // [kg, daysAgo]
@@ -71,6 +71,7 @@ async function main() {
       data: {
         farmId: farm.id,
         tagId: opts.tagId,
+        name: ordinalToName(nameSeq++), // demo names A100, B100, ... (names are optional in the app)
         breed: opts.breed,
         sex: opts.sex,
         dateOfBirth: daysAgo(opts.ageDays),
@@ -84,8 +85,6 @@ async function main() {
         createdAt: daysAgo(Math.min(opts.ageDays, 400)),
       },
     });
-    // Every pig gets its permanent name as soon as it exists (see Nhoma-pig-naming-system.md).
-    await db.$transaction((tx) => allocateNames(tx, farm.id, [pig.id], "RECOMMENDED"));
     let lastId: string | null = null;
     for (const [kg, d] of opts.weights ?? []) {
       const wr = await db.weightRecord.create({
@@ -163,9 +162,6 @@ async function main() {
       data: { farmId: farm.id, userId: admin.id, action, entityType: "Pig", entityId: "seed", summary },
     });
   }
-
-  // Fill every pig's grandparent list from the parent links set above.
-  await db.$transaction((tx) => repairAllGrandparents(tx));
 
   console.log("Seed complete: 2 users, herd of", await db.pig.count(), "pigs.");
 }

@@ -4,19 +4,19 @@ import { assertCan } from "@/server/auth/permissions";
 import { logAudit } from "./audit.service";
 import { getSettings } from "./settings.service";
 import { ServiceError, syncStatus } from "./pig.service";
-import { displayTag, withName } from "./pig-label";
+import { displayTag } from "./pig-label";
+import { pairRelatedness } from "./relatedness.service";
 import { gestation } from "@/lib/domain/compute";
 
 export async function recordCrossing(
   ctx: Ctx,
-  input: { sowId: string; boarId?: string | null; crossingDate: Date }
+  input: { sowId: string; boarId?: string | null; crossingDate: Date; overrideReason?: string | null }
 ) {
   assertCan(ctx.role, "breeding:create");
   const settings = await getSettings(ctx.farmId);
 
   const sow = await db.pig.findFirst({
     where: { id: input.sowId, farmId: ctx.farmId, deletedAt: null },
-    include: withName,
   });
   if (!sow) throw new ServiceError("NOT_FOUND", "Sow not found");
   if (sow.sex !== "FEMALE")
@@ -30,6 +30,9 @@ export async function recordCrossing(
   if (active)
     throw new ServiceError("INVALID_INPUT", `${displayTag(sow)} already has an active pregnancy`);
 
+  // Too closely related? Decided from the family tree alone (see src/lib/domain/relatedness.ts).
+  // A related pair needs a written reason to go ahead; the reason is kept with the breeding.
+  let overrideReason: string | null = null;
   if (input.boarId) {
     const boar = await db.pig.findFirst({
       where: { id: input.boarId, farmId: ctx.farmId, deletedAt: null },
@@ -37,6 +40,16 @@ export async function recordCrossing(
     if (!boar) throw new ServiceError("NOT_FOUND", "Boar not found");
     if (boar.sex !== "MALE") throw new ServiceError("INVALID_INPUT", "Boar must be male");
     if (boar.castrated) throw new ServiceError("INVALID_INPUT", "Boar is castrated");
+
+    const relation = await pairRelatedness(ctx.farmId, sow.id, boar.id);
+    if (relation.related) {
+      overrideReason = input.overrideReason?.trim() || null;
+      if (!overrideReason)
+        throw new ServiceError(
+          "TOO_RELATED",
+          `${displayTag(sow)} and ${displayTag(boar)} are too closely related (${relation.description}). Enter a reason to breed them anyway.`,
+        );
+    }
   }
 
   const breeding = await db.breeding.create({
@@ -45,6 +58,7 @@ export async function recordCrossing(
       sowId: sow.id,
       boarId: input.boarId || null,
       crossingDate: input.crossingDate,
+      relatednessOverrideReason: overrideReason,
     },
   });
 
@@ -56,7 +70,9 @@ export async function recordCrossing(
     action: "BREEDING",
     entityType: "Pig",
     entityId: sow.id,
-    summary: `Crossed ${displayTag(sow)}; due ${g.expectedFarrowingDate.toISOString().slice(0, 10)}`,
+    summary:
+      `Crossed ${displayTag(sow)}; due ${g.expectedFarrowingDate.toISOString().slice(0, 10)}` +
+      (overrideReason ? `; too closely related, bred anyway: ${overrideReason}` : ""),
     after: input,
   });
   return breeding;
@@ -70,7 +86,7 @@ export async function recordFarrowing(
   const settings = await getSettings(ctx.farmId);
   const breeding = await db.breeding.findFirst({
     where: { id: input.breedingId, farmId: ctx.farmId },
-    include: { sow: { include: withName }, litter: true },
+    include: { sow: true, litter: true },
   });
   if (!breeding) throw new ServiceError("NOT_FOUND", "Breeding record not found");
   if (breeding.status !== "ACTIVE")
@@ -106,7 +122,7 @@ export async function closeBreeding(ctx: Ctx, breedingId: string, status: "FAILE
   const settings = await getSettings(ctx.farmId);
   const breeding = await db.breeding.findFirst({
     where: { id: breedingId, farmId: ctx.farmId },
-    include: { sow: { include: withName } },
+    include: { sow: true },
   });
   if (!breeding) throw new ServiceError("NOT_FOUND", "Breeding record not found");
   if (breeding.status !== "ACTIVE")
@@ -130,8 +146,8 @@ export async function listActivePregnancies(ctx: Ctx) {
   const rows = await db.breeding.findMany({
     where: { farmId: ctx.farmId, status: "ACTIVE" },
     include: {
-      sow: { select: { id: true, tagId: true, breed: true, ...withName } },
-      boar: { select: { tagId: true, ...withName } },
+      sow: { select: { id: true, tagId: true, name: true, breed: true } },
+      boar: { select: { tagId: true, name: true } },
     },
   });
   return rows
@@ -198,7 +214,7 @@ export async function listRecentLitters(ctx: Ctx, limit = 10) {
     where: { farmId: ctx.farmId },
     orderBy: { farrowedAt: "desc" },
     take: limit,
-    include: { breeding: { include: { sow: { select: { tagId: true, ...withName } } } } },
+    include: { breeding: { include: { sow: { select: { tagId: true, name: true } } } } },
   });
   return rows.map((l) => ({
     id: l.id,

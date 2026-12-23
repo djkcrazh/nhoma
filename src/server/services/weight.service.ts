@@ -4,7 +4,7 @@ import { assertCan } from "@/server/auth/permissions";
 import { logAudit } from "./audit.service";
 import { getSettings } from "./settings.service";
 import { ServiceError, syncStatus } from "./pig.service";
-import { displayTag, withName } from "./pig-label";
+import { displayTag } from "./pig-label";
 
 export async function recordWeight(
   ctx: Ctx,
@@ -50,7 +50,7 @@ export async function recordWeight(
     action: "WEIGHT",
     entityType: "Pig",
     entityId: pig.id,
-    summary: `Weighed ${pig.tagId ?? "(no tag)"} at ${input.weightKg} kg${dropPct > 10 ? ` (▼${dropPct.toFixed(0)}% drop)` : ""}`,
+    summary: `Weighed ${displayTag(pig)} at ${input.weightKg} kg${dropPct > 10 ? ` (▼${dropPct.toFixed(0)}% drop)` : ""}`,
     before: previous ? { weightKg: previous.weightKg } : undefined,
     after: { weightKg: input.weightKg },
   });
@@ -64,7 +64,7 @@ export async function recentWeightUpdates(farmId: string, limit = 8) {
     orderBy: { measuredAt: "desc" },
     take: limit,
     include: {
-      pig: { select: { tagId: true, ...withName } },
+      pig: { select: { tagId: true, name: true } },
       recordedBy: { select: { name: true } },
     },
   });

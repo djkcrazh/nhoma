@@ -3,7 +3,7 @@ import { Ctx } from "@/server/auth/auth";
 import { getSettings } from "./settings.service";
 import { computeWarnings, resolveStatus } from "@/lib/domain/compute";
 import { toDomainPig, pigInclude } from "./pig.service";
-import { displayTag, withName } from "./pig-label";
+import { displayTag } from "./pig-label";
 
 const SEVERITY_BY_TYPE: Record<string, string> = {
   OVERDUE_PREGNANCY: "critical",
@@ -85,7 +85,7 @@ export async function listNotifications(ctx: Ctx, opts?: { unreadOnly?: boolean;
     },
     orderBy: [{ createdAt: "desc" }],
     take: opts?.limit ?? 50,
-    include: { pig: { select: { tagId: true, ...withName } } },
+    include: { pig: { select: { tagId: true, name: true } } },
   });
   return rows.map((n) => ({
     id: n.id,

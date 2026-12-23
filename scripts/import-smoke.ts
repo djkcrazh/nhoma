@@ -33,11 +33,9 @@
 import assert from "node:assert/strict";
 import { db } from "@/server/db"; // the database connection
 import { importPigs, type ImportRow } from "@/server/services/import.service"; // the function under test
-import { ServiceError, createPig, updatePig, getPigByTag, listPigs } from "@/server/services/pig.service"; // the error type the server raises on purpose, plus the pig writers/readers
-import { allocateNames } from "@/server/services/name.service";
-import { findGrandparentDrift, repairAllGrandparents } from "@/server/services/ancestry.service";
-import { composeTag, isValidName, nameToOrdinal, ordinalToName } from "@/lib/domain/names";
-import { peekNextName } from "@/server/services/name.service";
+import { ServiceError, createPig, updatePig, getPigByTag, listPigs, searchPigOptions, suggestNextName } from "@/server/services/pig.service"; // the error type the server raises on purpose, plus the pig writers/readers
+import { recordCrossing } from "@/server/services/breeding.service";
+import { getPairRelatedness } from "@/server/services/relatedness.service";
 import { defaultMapping, type ImportMapping } from "@/lib/import/mapping";
 import { suggestMapping } from "@/lib/import/suggest";
 import type { Ctx } from "@/server/auth/auth";
@@ -209,167 +207,138 @@ async function main() {
   ok(`1,501 pigs with weights, notes and parent links in one transaction (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
 
 
-  // ========== SECTION 6: pig names, grandparent lists, and optional tags ==========
-  console.log("names, grandparents and optional tags");
-  const nameOf = async (pigId: string) => (await db.nameIssuance.findUniqueOrThrow({ where: { pigId } })).name;
-  const gpOf = async (pigId: string) => (await db.pig.findUniqueOrThrow({ where: { id: pigId } })).grandparentIds.slice().sort();
-  const mk = (tagId: string, sex: "MALE" | "FEMALE", dob: string, extra: object = {}) =>
-    createPig(ctx, { tagId, breed: "Duroc", sex, dateOfBirth: new Date(dob), ...extra } as never);
+  // ========== SECTION 6: free-form names, optional tags, unique names ==========
+  console.log("names and tags");
+  const mk = (extra: object) =>
+    createPig(ctx, { breed: "Duroc", sex: "FEMALE", dateOfBirth: new Date("2020-01-01"), ...extra } as never);
+  const dupName = (e: unknown) => e instanceof ServiceError && e.code === "DUPLICATE_NAME" && /same name/.test(e.message);
 
-  // A three-generation family made with the real createPig: grand's parents are siblings.
-  const sireA = await mk("N-SIRE-A", "MALE", "2020-01-01");
-  const damA = await mk("N-DAM-A", "FEMALE", "2020-01-01");
-  const damB = await mk("N-DAM-B", "FEMALE", "2020-02-01");
-  const kidF = await mk("N-KID-F", "FEMALE", "2022-01-01", { motherId: damA.id, fatherId: sireA.id });
-  const kidM = await mk("N-KID-M", "MALE", "2022-01-01", { motherId: damA.id, fatherId: sireA.id });
-  const grand = await mk("N-GRAND", "FEMALE", "2024-01-01", { motherId: kidF.id, fatherId: kidM.id });
+  // Nothing is named yet, so the suggestion is the first name in the scheme and it reserves nothing.
+  assert.equal(await suggestNextName(ctx), "A100");
+  assert.equal(await suggestNextName(ctx), "A100");
+  const a100 = await mk({ tagId: "N-1", name: "A100" });
+  await mk({ tagId: "N-2", name: "B100" });
+  assert.equal(await suggestNextName(ctx), "C100");
+  await mk({ tagId: "N-3", name: "Z999" }); // a far-away name does not move the suggestion
+  await mk({ tagId: "N-4", name: "Bella" }); // a name outside the scheme never blocks it
+  assert.equal(await suggestNextName(ctx), "C100");
+  ok("the suggested name is the lowest free A100-style name; custom and free-form names do not move it");
 
-  const names = await Promise.all([sireA, damA, damB, kidF, kidM, grand].map((p) => nameOf(p.id)));
-  assert.ok(names.every(isValidName), "every new pig gets a valid name");
-  assert.equal(new Set(names).size, names.length, "names are unique");
-  assert.deepEqual(names.map(nameToOrdinal), [...names.map(nameToOrdinal)].sort((a, b) => a - b), "names are issued in creation order");
-  ok("createPig issues each new pig the next unissued name, in order");
+  // Names are free text, kept as typed.
+  const bella = await db.pig.findFirstOrThrow({ where: { farmId: farm.id, tagId: "N-4" } });
+  assert.equal(bella.name, "Bella");
+  ok("a name does not have to follow the scheme and is stored as typed");
 
-  assert.deepEqual(await gpOf(sireA.id), []);
-  assert.deepEqual(await gpOf(kidF.id), []);
-  assert.deepEqual(await gpOf(grand.id), [damA.id, sireA.id].sort(), "duplicates collapse when a pig's parents are siblings");
-  ok("grandparentIds is filled at creation, without duplicates");
+  // Two pigs cannot share a name (case does not matter), and nothing is written when refused.
+  await assert.rejects(() => mk({ tagId: "N-5", name: "Bella" }), dupName);
+  await assert.rejects(() => mk({ tagId: "N-6", name: "bella" }), dupName);
+  await assert.rejects(() => mk({ tagId: "N-7", name: "A100" }), dupName);
+  assert.equal(await count({ tagId: { in: ["N-5", "N-6", "N-7"] } }), 0, "a refused name leaves no half-created pig");
+  ok("a name that is already used is refused with a clear message, ignoring case");
 
-  // Correcting kidF's mother changes grand's grandparents too (its parent's parents moved).
-  await updatePig(ctx, kidF.id, { motherId: damB.id });
-  assert.deepEqual(await gpOf(grand.id), [damA.id, damB.id, sireA.id].sort());
-  assert.deepEqual(await gpOf(kidF.id), []);
-  ok("changing a parent link refreshes the pig's children's grandparents");
+  // Two simultaneous saves of the same name: exactly one wins (the unique index backs up the check).
+  const race = await Promise.allSettled([mk({ tagId: "N-R1", name: "Rex" }), mk({ tagId: "N-R2", name: "Rex" }), mk({ tagId: "N-R3", name: "REX" })]);
+  assert.equal(race.filter((r) => r.status === "fulfilled").length, 1);
+  assert.ok(race.filter((r) => r.status === "rejected").every((r) => dupName((r as PromiseRejectedResult).reason)));
+  ok("three simultaneous saves of one name: one succeeds, the others get the same clear error");
 
-  // Drift check and repair.
-  assert.deepEqual(await db.$transaction((tx) => findGrandparentDrift(tx)), []);
-  await db.pig.update({ where: { id: grand.id }, data: { grandparentIds: [] } });
-  assert.deepEqual(await db.$transaction((tx) => findGrandparentDrift(tx)), [grand.id]);
-  assert.equal(await db.$transaction((tx) => repairAllGrandparents(tx)), 1);
-  assert.deepEqual(await gpOf(grand.id), [damA.id, damB.id, sireA.id].sort());
-  ok("a wrong grandparent list is detected and repaired from the links");
+  // Pigs without a name are fine, many of them.
+  await mk({ tagId: "N-8" });
+  await mk({ tagId: "N-9" });
+  ok("any number of pigs can have no name");
 
-  // Import: oldest pig gets the earliest name regardless of file order; links in any order.
-  const imp = await run(
+  // Renaming.
+  await assert.rejects(() => updatePig(ctx, a100.id, { name: "Bella" }), dupName);
+  await updatePig(ctx, a100.id, { name: "a100" }); // a pig may change the case of its own name
+  assert.equal((await db.pig.findUniqueOrThrow({ where: { id: a100.id } })).name, "a100");
+  await updatePig(ctx, a100.id, { name: "A100" });
+  ok("renaming to a name in use is refused; a pig may keep or re-case its own name");
+
+  // A pig with no tag is shown, found and searched by its name.
+  const loose = await mk({ name: "Pigletta" });
+  assert.equal(loose.tagId, null);
+  const found = await getPigByTag(ctx, "Pigletta");
+  assert.equal(found?.id, loose.id);
+  assert.equal(found?.tagId, "Pigletta", "the name is shown in place of the missing tag");
+  assert.equal(found?.hasTag, false);
+  assert.deepEqual((await listPigs(ctx, { search: "GLETTA" })).pigs.map((p) => p.id), [loose.id]);
+  const options = await searchPigOptions(ctx, "GLETTA");
+  assert.deepEqual(options.map((o) => [o.id, o.name, o.tagId]), [[loose.id, "Pigletta", "Pigletta"]]);
+  ok("a pig without a tag is shown, opened and searched by its name, ignoring case");
+
+  // A pig needs a tag or a name.
+  await assert.rejects(() => updatePig(ctx, loose.id, { name: null }), (e) => e instanceof ServiceError && e.code === "INVALID_INPUT");
+  await updatePig(ctx, loose.id, { tagId: "N-L", name: null });
+  assert.equal((await db.pig.findUniqueOrThrow({ where: { id: loose.id } })).name, null);
+  ok("a pig keeps at least a tag or a name");
+
+  // Tags are still unique.
+  await assert.rejects(() => mk({ tagId: "N-1" }), (e) => e instanceof ServiceError && e.code === "DUPLICATE_TAG_ID");
+  ok("a duplicate tag is still refused");
+
+  // ========== SECTION 7: a parent must be older than its offspring (CSV import) ==========
+  console.log("parent older than child");
+  const older = await run(
     [
-      { tagId: "IMP-E", breed: "Duroc", sex: "F", dateOfBirth: "2024-01-01", motherTagId: "IMP-C", fatherTagId: "IMP-D" },
-      { tagId: "IMP-NEW", breed: "Duroc", sex: "F", dateOfBirth: "2025-01-01" },
-      { tagId: "IMP-A", breed: "Duroc", sex: "F", dateOfBirth: "2020-01-01" },
-      { tagId: "IMP-B", breed: "Duroc", sex: "M", dateOfBirth: "2020-01-01" },
-      { tagId: "IMP-C", breed: "Duroc", sex: "F", dateOfBirth: "2022-01-01", motherTagId: "IMP-A", fatherTagId: "IMP-B" },
-      { tagId: "IMP-D", breed: "Duroc", sex: "M", dateOfBirth: "2022-01-01", motherTagId: "IMP-A", fatherTagId: "IMP-B" },
+      { tagId: "AGE-P", breed: "Duroc", sex: "F", dateOfBirth: "2023-01-01" },
+      { tagId: "AGE-OK", breed: "Duroc", sex: "F", dateOfBirth: "2024-01-01", motherTagId: "AGE-P" },
+      { tagId: "AGE-YOUNG", breed: "Duroc", sex: "F", dateOfBirth: "2022-01-01", motherTagId: "AGE-P" }, // mother born after
+      { tagId: "AGE-TWIN", breed: "Duroc", sex: "F", dateOfBirth: "2023-01-01", motherTagId: "AGE-P" }, // same day
+      { tagId: "AGE-EXIST", breed: "Duroc", sex: "F", dateOfBirth: "2018-01-01", fatherTagId: "BOAR-1" }, // BOAR-1 (existing) born 2019
+      { tagId: "LOOP-A", breed: "Duroc", sex: "F", dateOfBirth: "2021-01-01", motherTagId: "LOOP-B" },
+      { tagId: "LOOP-B", breed: "Duroc", sex: "F", dateOfBirth: "2021-06-01", motherTagId: "LOOP-A" },
     ],
     defaultMapping(),
-    false,
+    true,
   );
-  assert.equal(imp.imported, 6);
-  const imported = Object.fromEntries(
-    await Promise.all(
-      ["IMP-A", "IMP-B", "IMP-C", "IMP-D", "IMP-E", "IMP-NEW"].map(async (t) => {
-        const pig = await db.pig.findFirstOrThrow({ where: { farmId: farm.id, tagId: t } });
-        return [t, { id: pig.id, ordinal: nameToOrdinal(await nameOf(pig.id)), gp: pig.grandparentIds.slice().sort() }] as const;
-      }),
-    ),
-  );
-  assert.ok(imported["IMP-A"].ordinal < imported["IMP-C"].ordinal && imported["IMP-C"].ordinal < imported["IMP-E"].ordinal && imported["IMP-E"].ordinal < imported["IMP-NEW"].ordinal, "oldest first");
-  assert.deepEqual(imported["IMP-E"].gp, [imported["IMP-A"].id, imported["IMP-B"].id].sort());
-  assert.equal((await db.nameIssuance.findMany({ where: { pigId: { in: Object.values(imported).map((v) => v.id) } } })).every((n) => n.source === "IMPORT"), true);
-  ok("an import names pigs oldest-first and fills grandparents even when a child is listed before its parents");
+  const verdict = Object.fromEntries(older.results.map((r) => [r.tagId, r]));
+  assert.equal(verdict["AGE-OK"].ok, true);
+  assert.match(verdict["AGE-YOUNG"].errors.join(), /must be born before this pig/);
+  assert.match(verdict["AGE-TWIN"].errors.join(), /must be born before this pig/);
+  assert.match(verdict["AGE-EXIST"].errors.join(), /Father "BOAR-1" \(born 2019-01-01\) must be born before this pig \(born 2018-01-01\)/);
+  assert.equal(verdict["LOOP-A"].ok === false || verdict["LOOP-B"].ok === false, true, "a two-pig family loop is refused");
+  ok("a parent born on or after its offspring is refused, for parents in the file and on the farm; a two-pig loop cannot pass");
 
-  // Concurrency: five creations at once must still get five different names.
-  const racers = await Promise.all([1, 2, 3, 4, 5].map((i) => mk(`N-RACE-${i}`, "FEMALE", "2023-01-01")));
-  const raceNames = await Promise.all(racers.map((p) => nameOf(p.id)));
-  assert.equal(new Set(raceNames).size, 5);
-  ok("five simultaneous creations get five different names");
+  // ========== SECTION 8: breeding relatedness (family tree only) ==========
+  console.log("breeding relatedness");
+  // F, M founders (2016) -> S1 (sow), S2 (boar) full siblings (2018)
+  // S1 x X1 -> A (sow);  Y x S2 -> B (boar)  (A and B are first cousins);  A x X2 -> C (sow);  Y2 x B -> D (boar)
+  const tree = async (tag: string, sex: "MALE" | "FEMALE", dob: string, motherId?: string, fatherId?: string) =>
+    (await createPig(ctx, { tagId: tag, breed: "Duroc", sex, dateOfBirth: new Date(dob), motherId, fatherId } as never)).id;
+  const F = await tree("T-F", "FEMALE", "2016-01-01"), M = await tree("T-M", "MALE", "2016-01-01");
+  const S1 = await tree("T-S1", "FEMALE", "2018-01-01", F, M), S2 = await tree("T-S2", "MALE", "2018-01-01", F, M);
+  const X1 = await tree("T-X1", "MALE", "2018-01-01"), Y = await tree("T-Y", "FEMALE", "2018-01-01");
+  const A = await tree("T-A", "FEMALE", "2020-01-01", S1, X1), B = await tree("T-B", "MALE", "2020-01-01", Y, S2);
+  const X2 = await tree("T-X2", "MALE", "2020-01-01"), Y2 = await tree("T-Y2", "FEMALE", "2020-01-01");
+  const C = await tree("T-C", "FEMALE", "2022-01-01", A, X2), D = await tree("T-D", "MALE", "2022-01-01", Y2, B);
+  const tooRelated = (e: unknown) => e instanceof ServiceError && e.code === "TOO_RELATED";
+  const cross = (sowId: string, boarId: string | null, overrideReason?: string) =>
+    recordCrossing(ctx, { sowId, boarId, crossingDate: new Date("2026-12-01"), overrideReason });
 
-  // The database itself refuses a malformed or inconsistent name.
-  await assert.rejects(() => db.nameIssuance.create({ data: { farmId: farm.id, name: "X100", ordinal: 0, source: "CUSTOM" } }));
-  await assert.rejects(() => db.nameIssuance.create({ data: { farmId: farm.id, name: "B100", ordinal: 5, source: "CUSTOM" } }));
-  await assert.rejects(() => db.nameIssuance.create({ data: { farmId: farm.id, name: "Z999", ordinal: 20699, source: "BOGUS" } }));
-  ok("the database rejects a bad name, a name that disagrees with its ordinal, and an unknown source");
+  await assert.rejects(() => cross(S1, S2), (e) => tooRelated(e) && /siblings/.test((e as Error).message));
+  await assert.rejects(() => cross(S1, M), (e) => tooRelated(e) && /parent and offspring/.test((e as Error).message));
+  await assert.rejects(() => cross(A, B), (e) => tooRelated(e) && /first cousins/.test((e as Error).message));
+  await assert.rejects(() => cross(C, M), (e) => tooRelated(e) && /great-grandparent/.test((e as Error).message));
+  assert.equal(await db.breeding.count({ where: { farmId: farm.id, sowId: { in: [S1, A, C] } } }), 0, "a blocked pair writes nothing");
+  ok("siblings, parent x offspring, first cousins and great-grandparent x great-grandchild are all refused");
 
-  // A pig with no tag: shown by its name, found by its name, searchable.
-  const loose = await db.pig.create({ data: { ...base, tagId: null, sex: "FEMALE", dateOfBirth: new Date("2023-05-05") } });
-  const [looseName] = [...(await db.$transaction((tx) => allocateNames(tx, farm.id, [loose.id], "RECOMMENDED"))).values()];
-  const found = await getPigByTag(ctx, looseName);
-  assert.equal(found?.id, loose.id);
-  assert.equal(found?.tagId, looseName, "the name is shown in place of the missing tag");
-  assert.equal(found?.hasTag, false);
-  const searched = await listPigs(ctx, { search: looseName.toLowerCase() });
-  assert.deepEqual(searched.pigs.map((p) => p.id), [loose.id]);
-  ok("a pig without a tag is shown, found and searched by its name");
+  await cross(C, D); // second cousins share an ancestor 3 and 3 generations back (sum 6)
+  await cross(A, null); // an unknown or off-farm boar has no recorded ancestry to compare
+  assert.equal((await db.breeding.findFirstOrThrow({ where: { sowId: C } })).relatednessOverrideReason, null);
+  ok("second cousins and an unrecorded boar are allowed, with no reason needed");
 
-  // A name is never reused: hard-deleting the pig keeps its issuance row.
-  await db.pig.delete({ where: { id: loose.id } });
-  const kept = await db.nameIssuance.findUniqueOrThrow({ where: { farmId_name: { farmId: farm.id, name: looseName } } });
-  assert.equal(kept.pigId, null);
-  const [again] = [...(await db.$transaction(async (tx) => {
-    const pig = await tx.pig.create({ data: { ...base, tagId: null, sex: "MALE" } });
-    return allocateNames(tx, farm.id, [pig.id], "RECOMMENDED");
-  })).values()];
-  assert.notEqual(again, looseName);
-  ok("a name stays issued after its pig is hard-deleted and is never handed out again");
+  // Going ahead anyway needs a reason, and the reason is kept with the breeding and in the audit log.
+  await assert.rejects(() => cross(S1, S2, "   "), tooRelated);
+  await cross(S1, S2, "No other boar available this season");
+  const overridden = await db.breeding.findFirstOrThrow({ where: { sowId: S1 } });
+  assert.equal(overridden.relatednessOverrideReason, "No other boar available this season");
+  const crossingAudit = await db.auditLog.findFirstOrThrow({ where: { farmId: farm.id, entityId: S1, action: "BREEDING" } });
+  assert.match(crossingAudit.summary, /bred anyway: No other boar available this season/);
+  ok("a related pair is recorded only with a written reason, kept on the breeding and in the audit log");
 
-
-  // ========== SECTION 7: the Add pig form's name and tag rules ==========
-  console.log("name and tag rules for a new pig");
-  // The lowest unissued ordinal on this farm, worked out independently of the code under test.
-  const lowestFree = async () => {
-    const used = new Set((await db.nameIssuance.findMany({ where: { farmId: farm.id } })).map((n) => n.ordinal));
-    let i = 0;
-    while (used.has(i)) i++;
-    return ordinalToName(i);
-  };
-
-  // The preview is the lowest free name and reserves nothing.
-  const previewed = await peekNextName(db, farm.id);
-  assert.equal(previewed, await lowestFree());
-  assert.equal(await peekNextName(db, farm.id), previewed);
-  ok("the suggested name is the lowest unissued one, and asking twice reserves nothing");
-
-  // A person picks their own name: allowed when free, recorded as CUSTOM unless it is the next free one.
-  const farFree = ordinalToName(20_000);
-  const custom = await mk("N-CUSTOM", "FEMALE", "2024-02-02", { name: farFree });
-  assert.equal(await nameOf(custom.id), farFree);
-  assert.equal((await db.nameIssuance.findUniqueOrThrow({ where: { pigId: custom.id } })).source, "CUSTOM");
-  const asPreviewed = await mk("N-PREVIEWED", "FEMALE", "2024-02-02", { name: previewed });
-  assert.equal((await db.nameIssuance.findUniqueOrThrow({ where: { pigId: asPreviewed.id } })).source, "RECOMMENDED");
-  ok("a chosen name is kept; the pre-filled name is recorded as RECOMMENDED, any other as CUSTOM");
-
-  // Taking a far-away name does not move the suggestions: the next one is still the lowest free.
-  assert.equal(await peekNextName(db, farm.id), await lowestFree());
-  assert.notEqual(await peekNextName(db, farm.id), farFree);
-  ok("after a custom name the next suggestion is still the lowest free name");
-
-  // Filling the very last name: suggestions wrap back to the lowest free gap, never to an issued name.
-  const lastName = ordinalToName(20_699);
-  const gapName = await lowestFree();
-  await mk("N-LAST", "FEMALE", "2024-02-02", { name: lastName });
-  assert.equal(await peekNextName(db, farm.id), gapName);
-  ok("once the highest name (Z999) is taken, the next suggestion goes back to the lowest free name");
-
-  // Refusals.
-  await assert.rejects(() => mk("N-DUPNAME", "FEMALE", "2024-02-02", { name: farFree }), (e) => e instanceof ServiceError && e.code === "NAME_TAKEN");
-  await assert.rejects(() => createPig(ctx, { tagId: "N-BADNAME", breed: "Duroc", sex: "FEMALE", dateOfBirth: new Date("2024-02-02"), name: "I100" } as never), (e) => e instanceof ServiceError && e.code === "INVALID_NAME");
-  assert.equal(await count({ tagId: { in: ["N-DUPNAME", "N-BADNAME"] } }), 0, "a refused name leaves no half-created pig");
-  ok("a name that is taken or malformed is refused, and nothing is written");
-
-  // The tag must start with the pig's own name when it starts with a name at all.
-  const fresh = await peekNextName(db, farm.id);
-  await assert.rejects(() => mk("Z998-A100-B100", "FEMALE", "2024-02-02", { name: fresh }), (e) => e instanceof ServiceError && e.code === "TAG_NAME_MISMATCH");
-  const sireName = await nameOf(sireA.id);
-  const damName = await nameOf(damA.id);
-  const composed = await mk(composeTag(fresh, sireName, damName), "FEMALE", "2024-02-02", { name: fresh, motherId: damA.id, fatherId: sireA.id });
-  assert.equal(await nameOf(composed.id), fresh);
-  assert.equal(composed.tagId, `${fresh}-${sireName}-${damName}`);
-  ok("a recommended tag NAME-SIRE-DAM is accepted; a tag that starts with someone else's name is refused");
-
-  // With no name given, a tag that starts with a free name claims it. An edit cannot adopt another pig's name.
-  const viaTag = await mk(`Y777-XXXX-${damName}`, "FEMALE", "2024-02-02", { motherId: damA.id });
-  assert.equal(await nameOf(viaTag.id), "Y777");
-  await assert.rejects(() => updatePig(ctx, viaTag.id, { tagId: `${fresh}-XXXX-XXXX` }), (e) => e instanceof ServiceError && e.code === "TAG_NAME_MISMATCH");
-  await updatePig(ctx, viaTag.id, { tagId: "Y777-NEW" });
-  ok("a tag that starts with a free name claims it, and a tag edit cannot adopt another pig's name");
+  assert.deepEqual(await getPairRelatedness(ctx, A, B), { related: true, description: "first cousins (they share a grandparent)" });
+  assert.deepEqual(await getPairRelatedness(ctx, C, D), { related: false, description: null });
+  ok("the form's pre-check gives the same answer as the save");
 
   console.log(`\n${passed} checks passed`);
 }
