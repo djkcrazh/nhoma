@@ -11,6 +11,8 @@ import * as settings from "@/server/services/settings.service";
 import * as notifications from "@/server/services/notification.service";
 import * as breeds from "@/server/services/breed.service";
 import { db } from "@/server/db";
+import { displayTag } from "@/server/services/pig-label";
+import * as relatedness from "@/server/services/relatedness.service";
 import { logAudit } from "@/server/services/audit.service";
 import {
   pigCreateSchema, pigUpdateSchema, weightCreateSchema, breedingCreateSchema,
@@ -55,7 +57,7 @@ export async function createPigAction(input: unknown) {
     const data = pigCreateSchema.parse(input);
     const pig = await pigs.createPig(ctx, data);
     revalidateAll();
-    return { id: pig.id, tagId: pig.tagId };
+    return { id: pig.id, tagId: displayTag(pig) };
   });
 }
 
@@ -122,10 +124,35 @@ export async function getPigLineageAction(tagId: string) {
   });
 }
 
-export async function suggestTagAction() {
+/** The lowest free A100-style name: pre-fills the Name field of the Add pig form. Reserves nothing. */
+export async function suggestNameAction() {
   return run(async () => {
     const ctx = await requireCtx();
-    return pigs.suggestNextTagId(ctx);
+    return pigs.suggestNextName(ctx);
+  });
+}
+
+/** Is a typed name still free on this farm? `excludePigId` is the pig being edited. */
+export async function checkNameAction(name: string, excludePigId?: string) {
+  return run(async () => {
+    const ctx = await requireCtx();
+    return pigs.checkName(ctx, name, excludePigId);
+  });
+}
+
+/** Are a sow and a boar too closely related to breed? Shown as a warning before saving. */
+export async function checkRelatednessAction(sowId: string, boarId: string) {
+  return run(async () => {
+    const ctx = await requireCtx();
+    return relatedness.getPairRelatedness(ctx, sowId, boarId);
+  });
+}
+
+/** Names of a few pigs by id, e.g. the parents pre-filled when adding a litter. */
+export async function getPigNamesAction(ids: string[]) {
+  return run(async () => {
+    const ctx = await requireCtx();
+    return pigs.getPigNames(ctx, ids.slice(0, 10));
   });
 }
 
@@ -217,7 +244,7 @@ export async function recordFarrowingAction(input: unknown) {
     const data = farrowSchema.parse(input);
     const res = await breeding.recordFarrowing(ctx, data);
     revalidateAll();
-    return { sowId: res.sow.id, sowTag: res.sow.tagId };
+    return { sowId: res.sow.id, sowTag: displayTag(res.sow) };
   });
 }
 
@@ -246,9 +273,9 @@ export async function addNoteAction(input: unknown) {
       action: "NOTE",
       entityType: "Pig",
       entityId: data.pigId,
-      summary: `Added note on ${pig.tagId}`,
+      summary: `Added note on ${displayTag(pig)}`,
     });
-    revalidatePath(`/pigs/${pig.tagId}`);
+    revalidatePath(`/pigs/${encodeURIComponent(displayTag(pig))}`);
   });
 }
 

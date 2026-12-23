@@ -3,6 +3,7 @@
  * market-ready growers, breeding-eligible gilts, sold/dead records. */
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { ordinalToName } from "../src/lib/domain/names";
 
 const db = new PrismaClient();
 const DAY = 86_400_000;
@@ -59,16 +60,20 @@ async function main() {
     return;
   }
 
+  let nameSeq = 0;
   async function addPig(opts: {
     tagId: string; breed: string; sex: "MALE" | "FEMALE"; ageDays: number;
     motherId?: string; fatherId?: string; weights?: [number, number][]; // [kg, daysAgo]
     castrated?: boolean; breedingStock?: boolean; status?: string;
     soldAt?: Date; diedAt?: Date;
   }) {
+    const demoName = ordinalToName(nameSeq++); // demo names A100, B100, ... (names are optional in the app)
     const pig = await db.pig.create({
       data: {
         farmId: farm.id,
         tagId: opts.tagId,
+        name: demoName,
+        nameKey: demoName.toLowerCase(),
         breed: opts.breed,
         sex: opts.sex,
         dateOfBirth: daysAgo(opts.ageDays),

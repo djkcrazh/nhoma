@@ -3,6 +3,7 @@ import { Ctx } from "@/server/auth/auth";
 import { getSettings } from "./settings.service";
 import { computeWarnings, resolveStatus } from "@/lib/domain/compute";
 import { toDomainPig, pigInclude } from "./pig.service";
+import { displayTag } from "./pig-label";
 
 const SEVERITY_BY_TYPE: Record<string, string> = {
   OVERDUE_PREGNANCY: "critical",
@@ -48,10 +49,10 @@ export async function reconcileFarm(farmId: string) {
           pigId: pig.id,
           type: w.type,
           severity: SEVERITY_BY_TYPE[w.type] ?? "info",
-          message: `${pig.tagId}: ${w.message}`,
+          message: `${displayTag(pig)}: ${w.message}`,
           dedupeKey,
         },
-        update: { message: `${pig.tagId}: ${w.message}` },
+        update: { message: `${displayTag(pig)}: ${w.message}` },
       });
     }
   }
@@ -84,14 +85,14 @@ export async function listNotifications(ctx: Ctx, opts?: { unreadOnly?: boolean;
     },
     orderBy: [{ createdAt: "desc" }],
     take: opts?.limit ?? 50,
-    include: { pig: { select: { tagId: true } } },
+    include: { pig: { select: { tagId: true, name: true } } },
   });
   return rows.map((n) => ({
     id: n.id,
     type: n.type,
     severity: n.severity,
     message: n.message,
-    pigTag: n.pig?.tagId ?? null,
+    pigTag: n.pig ? displayTag(n.pig) : null,
     readAt: n.readAt?.toISOString() ?? null,
     createdAt: n.createdAt.toISOString(),
   }));
