@@ -29,6 +29,7 @@ export function RecordCrossingModal({
   async function checkPair(nextSow: PickedPig | null, nextBoar: PickedPig | null) {
     const ticket = ++lastCheck.current;
     setRelation(null);
+    setReason(""); // a reason belongs to one pair; never carry it to the next
     if (!nextSow || !nextBoar) return;
     const res = await checkRelatednessAction(nextSow.id, nextBoar.id);
     if (ticket !== lastCheck.current) return;

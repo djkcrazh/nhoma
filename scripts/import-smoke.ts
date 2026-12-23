@@ -32,7 +32,7 @@
 // =============================================================================
 import assert from "node:assert/strict";
 import { db } from "@/server/db"; // the database connection
-import { importPigs, type ImportRow } from "@/server/services/import.service"; // the function under test
+import { exportPigs, importPigs, type ImportRow } from "@/server/services/import.service"; // the function under test
 import { ServiceError, createPig, updatePig, getPigByTag, listPigs, searchPigOptions, suggestNextName } from "@/server/services/pig.service"; // the error type the server raises on purpose, plus the pig writers/readers
 import { recordCrossing } from "@/server/services/breeding.service";
 import { getPairRelatedness } from "@/server/services/relatedness.service";
@@ -224,6 +224,10 @@ async function main() {
   assert.equal(await suggestNextName(ctx), "C100");
   ok("the suggested name is the lowest free A100-style name; custom and free-form names do not move it");
 
+  await mk({ tagId: "C100" }); // an older pig whose TAG is C100: suggesting the name C100 would collide with it
+  assert.equal(await suggestNextName(ctx), "D100");
+  ok("a name already used as some pig's tag is skipped by the suggestion");
+
   // Names are free text, kept as typed.
   const bella = await db.pig.findFirstOrThrow({ where: { farmId: farm.id, tagId: "N-4" } });
   assert.equal(bella.name, "Bella");
@@ -265,6 +269,42 @@ async function main() {
   const options = await searchPigOptions(ctx, "GLETTA");
   assert.deepEqual(options.map((o) => [o.id, o.name, o.tagId]), [[loose.id, "Pigletta", "Pigletta"]]);
   ok("a pig without a tag is shown, opened and searched by its name, ignoring case");
+
+  // One label, one pig: a tagless pig's name and other pigs' tags never collide (ignoring case).
+  const tagClash = (e: unknown) => e instanceof ServiceError && e.code === "DUPLICATE_TAG_ID";
+  await assert.rejects(() => mk({ tagId: "n-1" }), tagClash); // "N-1" exists: tags ignore case
+  await assert.rejects(() => mk({ tagId: "PIGLETTA" }), tagClash); // a tagless pig is called Pigletta
+  await assert.rejects(() => mk({ name: "n-2" }), (e) => e instanceof ServiceError && e.code === "NAME_IS_A_TAG");
+  await mk({ tagId: "N-NT", name: "n-2-friend" }); // a pig WITH a tag may have any free name
+  ok("tags are unique ignoring case, and a tagless pig's name can never be another pig's tag (or vice versa)");
+
+  // The CSV import can name a tagless pig as a parent, and refuses a new tag equal to its name.
+  const mama = await mk({ name: "Mama", dateOfBirth: new Date("2019-01-01") });
+  const mamaImport = await run(
+    [
+      { tagId: "MAMA-KID", breed: "Duroc", sex: "F", dateOfBirth: "2024-01-01", motherTagId: "mama" },
+      { tagId: "Mama", breed: "Duroc", sex: "F", dateOfBirth: "2024-01-01" },
+    ],
+    defaultMapping(),
+    false,
+  );
+  assert.equal(mamaImport.imported, 1);
+  assert.match(mamaImport.results[1].errors.join(), /is the name of a pig on the farm that has no tag/);
+  assert.equal((await db.pig.findFirstOrThrow({ where: { farmId: farm.id, tagId: "MAMA-KID" } })).motherId, mama.id);
+  ok("a CSV can name a tagless parent by its name, and cannot reuse that name as a tag");
+
+  // Export writes real values: blank tag for a tagless pig, its name in its own column, parents by tag or name.
+  const exported = await exportPigs(ctx);
+  const mamaRow = exported.find((r) => r.name === "Mama")!;
+  const kidRow = exported.find((r) => r.tagId === "MAMA-KID")!;
+  assert.deepEqual([mamaRow.tagId, mamaRow.name, kidRow.motherTagId], ["", "Mama", "Mama"]);
+  ok("export keeps tag and name apart, so a re-import reads the same pigs and parents back");
+
+  // An unrelated edit does not touch a birth date stored with a time of day.
+  const timed = await mk({ tagId: "N-TIME", dateOfBirth: new Date("2020-03-03T15:00:00Z") });
+  await updatePig(ctx, timed.id, { breed: "Landrace", dateOfBirth: new Date("2020-03-03") });
+  assert.equal((await db.pig.findUniqueOrThrow({ where: { id: timed.id } })).dateOfBirth.toISOString(), "2020-03-03T15:00:00.000Z");
+  ok("a birth date is compared by day: the same day sent by a form changes nothing");
 
   // A pig needs a tag or a name.
   await assert.rejects(() => updatePig(ctx, loose.id, { name: null }), (e) => e instanceof ServiceError && e.code === "INVALID_INPUT");

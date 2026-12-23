@@ -1,4 +1,4 @@
-// Pig names. See Nhoma-pig-naming-system.md. Pure functions only (no database).
+// Pig names. See the family-tree section of AGENTS.md. Pure functions only (no database).
 //
 // A pig's name is an OPTIONAL, free-text label (Pig.name, up to 64 characters, unique per
 // farm when set). Nothing about lineage depends on it: parents are linked by id.
@@ -10,6 +10,9 @@
 // first: A100, B100, ... Z100, A101, ... Z999. A person can always type something else.
 
 export const MAX_NAME_LENGTH = 64;
+
+/** What makes two names the same: case and surrounding spaces do not matter. Stored as Pig.nameKey. */
+export const nameKey = (name: string) => name.trim().toLowerCase();
 export const MAX_TAG_LENGTH = 128;
 
 export const NAME_LETTERS = "ABCDEFGHJKLMNPQRSTUVWYZ";
@@ -53,10 +56,13 @@ export const UNKNOWN_PARENT = "XXXX";
  */
 export function composeTag(name: string, sireName?: string | null, damName?: string | null): string {
   if (!/^[A-Za-z0-9_]+$/.test(name)) return "";
-  const sire = sireName && isValidName(sireName) ? sireName : null;
-  const dam = damName && isValidName(damName) ? damName : null;
-  if (!sire && !dam) return name;
-  return `${name}-${sire ?? UNKNOWN_PARENT}-${dam ?? UNKNOWN_PARENT}`;
+  // Tags are upper case everywhere (the form upper-cases typed tags), so "Bella" -> "BELLA-...".
+  const own = name.toUpperCase();
+  const asParent = (n?: string | null) => (n && isValidName(n.trim().toUpperCase()) ? n.trim().toUpperCase() : null);
+  const sire = asParent(sireName);
+  const dam = asParent(damName);
+  if (!sire && !dam) return own;
+  return `${own}-${sire ?? UNKNOWN_PARENT}-${dam ?? UNKNOWN_PARENT}`;
 }
 
 /**

@@ -94,7 +94,7 @@ export function QuickAddModal() {
       setNameStatus(nameRes.data ? "ok" : "idle");
     }
     if (breedRes.ok) setBreeds(breedRes.data);
-    // Pre-filled parents (e.g. from a farrowing) need their 4-character names for the tag.
+    // Pre-filled parents (e.g. from a farrowing) need their names for the recommended tag.
     if (parentRes?.ok) {
       const byId = new Map(parentRes.data.map((p) => [p.id, p]));
       const m = defaults.motherId ? byId.get(defaults.motherId) : undefined;
@@ -210,7 +210,7 @@ export function QuickAddModal() {
     }
 
     toast.success(`Added ${res.data.tagId}`, {
-      action: { label: "View", onClick: () => router.push(`/pigs/${res.data.tagId}`) },
+      action: { label: "View", onClick: () => router.push(`/pigs/${encodeURIComponent(res.data.tagId)}`) },
     });
     router.refresh();
 

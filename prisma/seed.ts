@@ -67,11 +67,13 @@ async function main() {
     castrated?: boolean; breedingStock?: boolean; status?: string;
     soldAt?: Date; diedAt?: Date;
   }) {
+    const demoName = ordinalToName(nameSeq++); // demo names A100, B100, ... (names are optional in the app)
     const pig = await db.pig.create({
       data: {
         farmId: farm.id,
         tagId: opts.tagId,
-        name: ordinalToName(nameSeq++), // demo names A100, B100, ... (names are optional in the app)
+        name: demoName,
+        nameKey: demoName.toLowerCase(),
         breed: opts.breed,
         sex: opts.sex,
         dateOfBirth: daysAgo(opts.ageDays),

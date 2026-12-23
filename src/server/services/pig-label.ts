@@ -1,5 +1,5 @@
 // How a pig is shown when it has no tag: Tag ID is optional, so its name stands in for it.
-// See Nhoma-pig-naming-system.md.
+// See the family-tree section of AGENTS.md.
 
 export interface Labelled {
   tagId: string | null;

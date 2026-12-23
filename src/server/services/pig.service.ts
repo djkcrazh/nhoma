@@ -15,7 +15,7 @@ import { DomainPig, FarmSettings, PigStatus, Sex } from "@/lib/domain/types";
 import { PigCreateInput, PigUpdateInput } from "@/lib/validations/pig";
 import { Prisma } from "@prisma/client";
 import { displayTag } from "./pig-label";
-import { suggestNextName as lowestFreeName } from "@/lib/domain/names";
+import { nameKey, suggestNextName as lowestFreeName } from "@/lib/domain/names";
 
 export class ServiceError extends Error {
   constructor(public code: string, message: string) {
@@ -164,21 +164,58 @@ async function validateParents(
   }
 }
 
+const notSelf = (excludeId?: string) => (excludeId ? { id: { not: excludeId } } : {});
+
+/**
+ * Tags are unique per farm, ignoring case (the CSV import matches them that way). A pig with no
+ * tag is linked to by its name, so a new tag must not be such a pig's name either.
+ */
 async function assertUniqueTag(farmId: string, tagId: string, excludeId?: string) {
-  const existing = await db.pig.findFirst({
-    where: { farmId, tagId, ...(excludeId ? { id: { not: excludeId } } : {}) },
+  const clash = await db.pig.findFirst({
+    where: {
+      farmId,
+      ...notSelf(excludeId),
+      OR: [{ tagId: { equals: tagId, mode: "insensitive" } }, { tagId: null, nameKey: nameKey(tagId) }],
+    },
+    select: { tagId: true },
   });
-  if (existing)
-    throw new ServiceError("DUPLICATE_TAG_ID", `Tag ID "${tagId}" already exists`);
+  if (clash)
+    throw new ServiceError(
+      "DUPLICATE_TAG_ID",
+      clash.tagId ? `Tag ID "${tagId}" already exists` : `"${tagId}" is the name of a pig with no tag. Use another Tag ID.`,
+    );
+}
+
+/** Is this name used by another pig on the farm? Case and surrounding spaces do not matter. */
+async function isNameTaken(farmId: string, name: string, excludeId?: string) {
+  const other = await db.pig.findFirst({ where: { farmId, nameKey: nameKey(name), ...notSelf(excludeId) }, select: { id: true } });
+  return other !== null;
 }
 
 async function assertUniqueName(farmId: string, name: string, excludeId?: string) {
-  const existing = await db.pig.findFirst({
-    where: { farmId, name: { equals: name, mode: "insensitive" }, ...(excludeId ? { id: { not: excludeId } } : {}) },
+  if (await isNameTaken(farmId, name, excludeId))
+    throw new ServiceError("DUPLICATE_NAME", `Can't have two pigs with the same name. "${name}" is already used.`);
+}
+
+/** A pig with no tag is shown and linked to by its name, so that name must not be another pig's tag. */
+async function assertNameNotATag(farmId: string, name: string, excludeId?: string) {
+  const clash = await db.pig.findFirst({
+    where: { farmId, tagId: { equals: name, mode: "insensitive" }, ...notSelf(excludeId) },
     select: { id: true },
   });
-  if (existing)
-    throw new ServiceError("DUPLICATE_NAME", `Can't have two pigs with the same name. "${name}" is already used.`);
+  if (clash)
+    throw new ServiceError(
+      "NAME_IS_A_TAG",
+      `"${name}" is another pig's Tag ID. Give this pig a different name, or a Tag ID of its own.`,
+    );
+}
+
+/** The pig a profile link points at: a tag match wins, otherwise the pig with no tag and that name. */
+async function resolveLabel(farmId: string, label: string): Promise<string | null> {
+  const byTag = await db.pig.findFirst({ where: { farmId, tagId: label }, select: { id: true } });
+  if (byTag) return byTag.id;
+  const byName = await db.pig.findFirst({ where: { farmId, tagId: null, name: label }, select: { id: true } });
+  return byName?.id ?? null;
 }
 
 /** Two requests can both pass the checks above; the unique indexes stop the second one. */
@@ -286,9 +323,11 @@ export async function listPigs(ctx: Ctx, params: PigListParams) {
 export async function getPigByTag(ctx: Ctx, tagId: string) {
   assertCan(ctx.role, "pig:view");
   const settings = await getSettings(ctx.farmId);
+  // A pig is found by its tag, or by its name when it has no tag.
+  const id = await resolveLabel(ctx.farmId, tagId);
+  if (!id) return null;
   const pig = await db.pig.findFirst({
-    // A pig is found by its tag, or by its name when it has no tag.
-    where: { farmId: ctx.farmId, OR: [{ tagId }, { tagId: null, name: tagId }] },
+    where: { farmId: ctx.farmId, id },
     include: {
       ...pigInclude,
       weightRecords: { orderBy: { measuredAt: "desc" as const } },
@@ -405,8 +444,10 @@ function toLineageNode(pig: LineageRow) {
 /** Lightweight parents + siblings lookup for the family tree explorer — re-fetched on every node click. */
 export async function getPigLineage(ctx: Ctx, tagId: string) {
   assertCan(ctx.role, "pig:view");
+  const id = await resolveLabel(ctx.farmId, tagId);
+  if (!id) return null;
   const pig = await db.pig.findFirst({
-    where: { farmId: ctx.farmId, OR: [{ tagId }, { tagId: null, name: tagId }] },
+    where: { farmId: ctx.farmId, id },
     select: { ...lineageSelect, motherId: true, fatherId: true, mother: { select: lineageSelect }, father: { select: lineageSelect } },
   });
   if (!pig) return null;
@@ -489,21 +530,17 @@ export async function searchPigOptions(ctx: Ctx, query: string, sex?: Sex) {
 /** The name to pre-fill for the next new pig: the lowest free A100-style name. Reserves nothing. */
 export async function suggestNextName(ctx: Ctx): Promise<string | null> {
   assertCan(ctx.role, "pig:view");
-  // Includes removed pigs: they keep their name, so it stays taken.
-  const rows = await db.pig.findMany({ where: { farmId: ctx.farmId, name: { not: null } }, select: { name: true } });
-  return lowestFreeName(rows.map((r) => r.name as string));
+  // Includes removed pigs (they keep their name and tag). A name already used as some pig's
+  // tag is skipped too, so the suggested name and its plain tag are both free.
+  const rows = await db.pig.findMany({ where: { farmId: ctx.farmId }, select: { name: true, tagId: true } });
+  return lowestFreeName(rows.flatMap((r) => [r.name, r.tagId]).filter((x): x is string => !!x));
 }
 
 /** Is this name still free on the farm? (Case does not matter: "Bella" and "bella" are the same.) */
 export async function checkName(ctx: Ctx, name: string, excludePigId?: string) {
   assertCan(ctx.role, "pig:view");
-  const n = name.trim();
-  if (!n) return { available: true };
-  const existing = await db.pig.findFirst({
-    where: { farmId: ctx.farmId, name: { equals: n, mode: "insensitive" }, ...(excludePigId ? { id: { not: excludePigId } } : {}) },
-    select: { id: true },
-  });
-  return { available: !existing };
+  if (!name.trim()) return { available: true };
+  return { available: !(await isNameTaken(ctx.farmId, name, excludePigId)) };
 }
 
 /** Names (and display tags) for a few pig ids, e.g. to pre-fill the parents of a new litter. */
@@ -525,6 +562,7 @@ export async function createPig(ctx: Ctx, input: PigCreateInput) {
   const tagId = input.tagId?.trim() || null;
   if (tagId) await assertUniqueTag(ctx.farmId, tagId);
   if (name) await assertUniqueName(ctx.farmId, name);
+  if (name && !tagId) await assertNameNotATag(ctx.farmId, name);
   await validateParents(ctx.farmId, null, input.motherId, input.fatherId, input.dateOfBirth);
 
   const breed = input.breed;
@@ -535,6 +573,7 @@ export async function createPig(ctx: Ctx, input: PigCreateInput) {
         farmId: ctx.farmId,
         tagId,
         name,
+        nameKey: name ? nameKey(name) : null,
         breed,
         sex: input.sex,
         dateOfBirth: input.dateOfBirth,
@@ -592,18 +631,21 @@ export async function updatePig(ctx: Ctx, pigId: string, input: PigUpdateInput) 
   if (sex === "FEMALE" && input.castrated)
     throw new ServiceError("INVALID_INPUT", "Female pigs cannot be castrated");
   if (input.tagId && input.tagId !== existing.tagId) await assertUniqueTag(ctx.farmId, input.tagId, pigId);
-  if (input.name && input.name.toLowerCase() !== (existing.name ?? "").toLowerCase())
-    await assertUniqueName(ctx.farmId, input.name, pigId);
+  if (input.name && nameKey(input.name) !== existing.nameKey) await assertUniqueName(ctx.farmId, input.name, pigId);
   // A pig needs a tag or a name, or nothing could identify it on screen or in a link.
   const nextTag = input.tagId === undefined ? existing.tagId : input.tagId || null;
   const nextName = input.name === undefined ? existing.name : input.name || null;
   if (!nextTag && !nextName)
     throw new ServiceError("INVALID_INPUT", "A pig needs a Tag ID or a name");
+  if (!nextTag && nextName && (input.tagId !== undefined || input.name !== undefined))
+    await assertNameNotATag(ctx.farmId, nextName, pigId);
   // The farm is a family tree (a directed acyclic graph): every parent is strictly older than
   // its offspring. Check it whenever a parent link OR the birth date changes, in both
   // directions, so the tree can never be bent into a loop or out of time order.
-  const dobChanged =
-    input.dateOfBirth !== undefined && input.dateOfBirth.getTime() !== existing.dateOfBirth.getTime();
+  // Compared by calendar day: the form sends a date without a time, and a pig stored with a
+  // time of day must not count as "changed" (or have its time wiped) by an unrelated edit.
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const dobChanged = input.dateOfBirth !== undefined && day(input.dateOfBirth) !== day(existing.dateOfBirth);
   if (input.motherId !== undefined || input.fatherId !== undefined || dobChanged) {
     await validateParents(
       ctx.farmId,
@@ -618,7 +660,8 @@ export async function updatePig(ctx: Ctx, pigId: string, input: PigUpdateInput) 
       where: {
         farmId: ctx.farmId,
         OR: [{ motherId: pigId }, { fatherId: pigId }],
-        dateOfBirth: { lte: input.dateOfBirth },
+        // born on or before the new birth day
+        dateOfBirth: { lt: new Date(Date.parse(day(input.dateOfBirth!)) + 86_400_000) },
       },
       select: { tagId: true, name: true, dateOfBirth: true },
     });
@@ -645,10 +688,10 @@ export async function updatePig(ctx: Ctx, pigId: string, input: PigUpdateInput) 
       where: { id: pigId },
       data: {
         ...(input.tagId !== undefined ? { tagId: nextTag } : {}),
-        ...(input.name !== undefined ? { name: nextName } : {}),
+        ...(input.name !== undefined ? { name: nextName, nameKey: nextName ? nameKey(nextName) : null } : {}),
         ...(input.breed !== undefined ? { breed: input.breed } : {}),
         ...(input.sex !== undefined ? { sex: input.sex } : {}),
-        ...(input.dateOfBirth !== undefined ? { dateOfBirth: input.dateOfBirth } : {}),
+        ...(dobChanged ? { dateOfBirth: input.dateOfBirth } : {}),
         ...(input.motherId !== undefined ? { motherId: input.motherId } : {}),
         ...(input.fatherId !== undefined ? { fatherId: input.fatherId } : {}),
         ...(input.castrated !== undefined ? { castrated: sex === "MALE" ? input.castrated : null } : {}),

@@ -34,7 +34,7 @@ describe("pig names", () => {
     }
   });
 
-  it("matches the migration's backfill examples", () => {
+  it("orders names letter first, then number", () => {
     expect(nameToOrdinal("B200")).toBe(2301);
     expect(nameToOrdinal("C100")).toBe(2);
   });
@@ -62,7 +62,7 @@ describe("pig names", () => {
     expect(composeTag("E100", "PIG-014", "B100")).toBe("E100-XXXX-B100");
     expect(composeTag("E100", "PIG-014", "")).toBe("E100");
     // a free-form name works when it is made of tag-safe characters...
-    expect(composeTag("Bella", "A100", "B100")).toBe("Bella-A100-B100");
+    expect(composeTag("Bella", "A100", "B100")).toBe("BELLA-A100-B100");
     // ...and gives no recommendation when it is not (spaces, apostrophes, dashes)
     expect(composeTag("Big Red", "A100", "B100")).toBe("");
     expect(composeTag("Ama's", "A100", "B100")).toBe("");

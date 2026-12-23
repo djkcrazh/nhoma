@@ -66,6 +66,9 @@ model Pig {
   // format is enforced. Farms that want a scheme (A100, B100, ...) get it as an editable
   // suggestion in the Add pig form. Lineage never depends on it: parents are linked by id.
   name             String?
+  // lower(trim(name)): what makes two names "the same". Unique per farm, so "Rex" and "REX"
+  // can never both be saved, even by two requests at the same moment. Set with `name`.
+  nameKey          String?
   breed            String
   sex              String // MALE | FEMALE
   dateOfBirth      DateTime
@@ -97,7 +100,7 @@ model Pig {
   notifications Notification[]
 
   @@unique([farmId, tagId])
-  @@unique([farmId, name])
+  @@unique([farmId, nameKey])
   @@index([farmId, status])
   @@index([farmId, sex])
   @@index([farmId, breed])

@@ -12,7 +12,7 @@ interface Option {
   breed: string;
 }
 
-/** What a picker holds: the pig's id, its 4-character name (e.g. A100) and its tag. */
+/** What a picker holds: the pig's id, its optional name and its tag (or name, when it has no tag). */
 export interface PickedPig {
   id: string;
   tagId: string;
@@ -23,7 +23,7 @@ const toPicked = (o: Option): PickedPig => ({ id: o.id, tagId: o.tagId, name: o.
 
 /**
  * Async autocomplete for selecting a pig (parent, sow, boar). Pigs are shown and
- * searched by their 4-character name (A100); the tag is shown beside it when it
+ * searched by their name (often A100-style, but any text); the tag is shown beside it when it
  * differs. Only existing pigs can be picked, so a parent is always a valid pig.
  */
 export function PigPicker({

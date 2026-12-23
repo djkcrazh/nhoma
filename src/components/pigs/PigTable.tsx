@@ -296,7 +296,7 @@ export function PigTable({
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content align="end" sideOffset={4} className="card z-50 min-w-44 p-1.5" style={{ boxShadow: "var(--shadow-lg)" }}>
-            <Item onSelect={() => router.push(`/pigs/${pig.tagId}`)}>View profile</Item>
+            <Item onSelect={() => router.push(`/pigs/${encodeURIComponent(pig.tagId)}`)}>View profile</Item>
             <Item onSelect={() => setWeighPig(pig)}>Record weight</Item>
             {pig.sex === "FEMALE" && !pig.gestation && pig.status !== "SOLD" && pig.status !== "DEAD" && (
               <Item onSelect={() => setCrossPig(pig)}>Record crossing</Item>

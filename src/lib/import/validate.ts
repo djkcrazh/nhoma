@@ -62,6 +62,8 @@ export interface ExistingPig {
   deleted: boolean;
   /** YYYY-MM-DD. Needed to check that a parent is older than its offspring. */
   dateOfBirth?: string;
+  /** True when this pig has no tag and is known here by its name. */
+  byName?: boolean;
 }
 
 // Tidy one row. Python version:
@@ -185,7 +187,9 @@ export function validateImportRows(
       errors.push(
         taken.deleted
           ? `Tag ID "${r.tagId}" belongs to a removed pig and cannot be reused`
-          : `Tag ID "${r.tagId}" already exists on the farm`,
+          : taken.byName
+            ? `Tag ID "${r.tagId}" is the name of a pig on the farm that has no tag`
+            : `Tag ID "${r.tagId}" already exists on the farm`,
       );
     // Is the tag repeated earlier in this same file?
     const firstOccurrence = r.tagId ? fileTags.get(r.tagId.toLowerCase()) : undefined;

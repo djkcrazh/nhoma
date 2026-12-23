@@ -275,7 +275,7 @@ export async function addNoteAction(input: unknown) {
       entityId: data.pigId,
       summary: `Added note on ${displayTag(pig)}`,
     });
-    revalidatePath(`/pigs/${displayTag(pig)}`);
+    revalidatePath(`/pigs/${encodeURIComponent(displayTag(pig))}`);
   });
 }
 
