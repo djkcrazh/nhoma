@@ -33,8 +33,10 @@
 import assert from "node:assert/strict";
 import { db } from "@/server/db"; // the database connection
 import { exportPigs, importPigs, type ImportRow } from "@/server/services/import.service"; // the function under test
-import { ServiceError, createPig, updatePig, getPigByTag, listPigs, searchPigOptions, suggestNextName } from "@/server/services/pig.service"; // the error type the server raises on purpose, plus the pig writers/readers
-import { recordCrossing } from "@/server/services/breeding.service";
+import { ServiceError, createPig, updatePig, getPigByTag, getPigLineage, listPigs, markSold, searchPigOptions, suggestNextName } from "@/server/services/pig.service"; // the error type the server raises on purpose, plus the pig writers/readers
+import { exportBreedings, listActivePregnancies, listRecentLitters, recordCrossing, recordFarrowing } from "@/server/services/breeding.service";
+import { recentWeightUpdates, recordWeight } from "@/server/services/weight.service";
+import { listNotifications, reconcileFarm } from "@/server/services/notification.service";
 import { getPairRelatedness } from "@/server/services/relatedness.service";
 import { defaultMapping, type ImportMapping } from "@/lib/import/mapping";
 import { suggestMapping } from "@/lib/import/suggest";
@@ -387,6 +389,50 @@ async function main() {
   await updatePig(ctx, S1, { dateOfBirth: new Date("2018-06-01") }); // still between its parents and its child
   assert.equal((await db.pig.findUniqueOrThrow({ where: { id: S1 } })).dateOfBirth.toISOString().slice(0, 10), "2018-06-01");
   ok("editing a birth date cannot make a pig older than its parents or younger than its offspring");
+
+
+  // ========== SECTION 9: a pig with no tag, through every screen's data ==========
+  // Regression guard: any read or write path that forgets a pig can be tagless would show
+  // "null" or "(unnamed)" instead of its name. Drive a tagless sow and boar through weights,
+  // breeding, farrowing, alerts, sale and export, then check what each screen would show.
+  console.log("a pig with no tag, everywhere");
+  const rosie = await createPig(ctx, { name: "Rosie", breed: "Duroc", sex: "FEMALE", dateOfBirth: new Date("2021-01-01") } as never);
+  const brutus = await createPig(ctx, { name: "Brutus", breed: "Duroc", sex: "MALE", dateOfBirth: new Date("2021-02-01") } as never);
+  const seller = await createPig(ctx, { name: "Goner", breed: "Duroc", sex: "MALE", dateOfBirth: new Date("2021-03-01") } as never);
+  assert.deepEqual([rosie.tagId, brutus.tagId], [null, null]);
+  await recordWeight(ctx, { pigId: rosie.id, weightKg: 140, measuredAt: new Date() });
+  const rosieBreeding = await recordCrossing(ctx, { sowId: rosie.id, boarId: brutus.id, crossingDate: new Date("2026-08-01") });
+  await recordFarrowing(ctx, { breedingId: rosieBreeding.id, farrowedAt: new Date("2026-11-23"), bornAlive: 9, stillborn: 0 });
+  await recordCrossing(ctx, { sowId: rosie.id, boarId: brutus.id, crossingDate: new Date("2026-12-01") });
+  await markSold(ctx, seller.id, new Date("2026-12-02"));
+  await reconcileFarm(farm.id); // writes alerts (e.g. stale weight) whose text names the pig
+
+  const labels: string[] = [];
+  const pregnancy = (await listActivePregnancies(ctx)).find((p) => p.sowId === rosie.id)!;
+  labels.push(pregnancy.sowTag, pregnancy.boarTag!);
+  assert.deepEqual([pregnancy.sowTag, pregnancy.boarTag], ["Rosie", "Brutus"]);
+  const litter = (await listRecentLitters(ctx, 100)).find((l) => l.sowTag === "Rosie");
+  assert.ok(litter, "the litter is listed under the sow's name");
+  const weighed = (await recentWeightUpdates(farm.id, 50)).find((w) => w.pigTag === "Rosie");
+  assert.ok(weighed, "the weight update is listed under the pig's name");
+  const profile = (await getPigByTag(ctx, "Rosie"))!;
+  labels.push(profile.tagId, ...profile.breedingHistory.map((b) => b.boarTag ?? ""));
+  assert.equal(profile.breedingHistory[0].boarTag, "Brutus");
+  const boarProfile = (await getPigByTag(ctx, "Brutus"))!;
+  assert.ok(boarProfile.siredBreedings.every((b) => b.sowTag === "Rosie"));
+  assert.equal((await getPigLineage(ctx, "Rosie"))?.self.tagId, "Rosie");
+  const row = (await listPigs(ctx, { search: "Rosie" })).pigs.find((p) => p.id === rosie.id)!;
+  assert.deepEqual([row.tagId, row.name, row.hasTag], ["Rosie", "Rosie", false]);
+  const breedingCsv = await exportBreedings(ctx);
+  assert.ok(breedingCsv.some((r) => r.sowTag === "Rosie" && r.boarTag === "Brutus"));
+  const alerts = await listNotifications(ctx, { limit: 500 });
+  labels.push(...alerts.filter((n) => n.pigTag).map((n) => n.pigTag!), ...alerts.map((n) => n.message));
+  const audits = await db.auditLog.findMany({ where: { farmId: farm.id, entityId: { in: [rosie.id, brutus.id, seller.id] } } });
+  labels.push(...audits.map((a) => a.summary));
+  assert.ok(audits.some((a) => /Goner/.test(a.summary)), "selling a tagless pig names it in the audit log");
+  const bad = labels.filter((l) => /\bnull\b|\(unnamed\)|undefined/.test(l));
+  assert.deepEqual(bad, [], "no label, alert or audit entry may say null, undefined or (unnamed)");
+  ok(`a tagless pig shows its name in pregnancies, litters, weights, profile, family tree, list, exports, ${alerts.length} alerts and ${audits.length} audit entries`);
 
   console.log(`\n${passed} checks passed`);
 }

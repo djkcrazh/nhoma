@@ -64,7 +64,10 @@ export function enrichPig(pig: PigRow, settings: FarmSettings, now = new Date())
   const g = d.activeBreeding ? gestation(d.activeBreeding.crossingDate, settings, now) : null;
   return {
     id: pig.id,
-    // The tag, or the pig's name when it has no tag (Tag ID is optional).
+    // DISPLAY LABEL, not necessarily a tag: the tag, or the pig's name when it has no tag. Use
+    // it to show or link to the pig. Never write it back as a tag: check `hasTag` first (as
+    // EditPigModal does) or read the raw row. Kept under this name so every screen that shows
+    // a pig gets a string without changing.
     tagId: displayTag(pig),
     name: pig.name,
     hasTag: pig.tagId !== null,
