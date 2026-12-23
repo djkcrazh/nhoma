@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Modal } from "@/components/ui/Modal";
 import { PigPicker, type PickedPig } from "@/components/pigs/PigPicker";
 import { checkRelatednessAction, recordCrossingAction } from "@/server/actions";
+import { MAX_RELATEDNESS_SUM } from "@/lib/domain/relatedness";
 
 export function RecordCrossingModal({
   open,
@@ -94,7 +95,7 @@ export function RecordCrossingModal({
             <p className="font-semibold text-overdue">Too closely related</p>
             <p className="text-ink-soft">
               {sow?.name ?? sow?.tagId} and {boar?.name ?? boar?.tagId} are {relation}. Pairs that share an ancestor
-              within 4 generations in total are not bred. You can still record it with a reason.
+              within {MAX_RELATEDNESS_SUM} generations in total are not bred. You can still record it with a reason.
             </p>
             <label className="field-label" htmlFor="rc-reason">Reason to breed anyway</label>
             <textarea

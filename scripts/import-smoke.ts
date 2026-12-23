@@ -340,6 +340,14 @@ async function main() {
   assert.deepEqual(await getPairRelatedness(ctx, C, D), { related: false, description: null });
   ok("the form's pre-check gives the same answer as the save");
 
+  // The tree stays in time order when a birth date is edited, in both directions.
+  const badParent = (e: unknown) => e instanceof ServiceError && e.code === "INVALID_PARENT";
+  await assert.rejects(() => updatePig(ctx, S1, { dateOfBirth: new Date("2015-06-01") }), badParent); // before its mother (2016)
+  await assert.rejects(() => updatePig(ctx, S1, { dateOfBirth: new Date("2020-01-01") }), (e) => badParent(e) && /offspring/.test((e as Error).message)); // same day as its child A
+  await updatePig(ctx, S1, { dateOfBirth: new Date("2018-06-01") }); // still between its parents and its child
+  assert.equal((await db.pig.findUniqueOrThrow({ where: { id: S1 } })).dateOfBirth.toISOString().slice(0, 10), "2018-06-01");
+  ok("editing a birth date cannot make a pig older than its parents or younger than its offspring");
+
   console.log(`\n${passed} checks passed`);
 }
 

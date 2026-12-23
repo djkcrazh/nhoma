@@ -599,7 +599,12 @@ export async function updatePig(ctx: Ctx, pigId: string, input: PigUpdateInput) 
   const nextName = input.name === undefined ? existing.name : input.name || null;
   if (!nextTag && !nextName)
     throw new ServiceError("INVALID_INPUT", "A pig needs a Tag ID or a name");
-  if (input.motherId !== undefined || input.fatherId !== undefined) {
+  // The farm is a family tree (a directed acyclic graph): every parent is strictly older than
+  // its offspring. Check it whenever a parent link OR the birth date changes, in both
+  // directions, so the tree can never be bent into a loop or out of time order.
+  const dobChanged =
+    input.dateOfBirth !== undefined && input.dateOfBirth.getTime() !== existing.dateOfBirth.getTime();
+  if (input.motherId !== undefined || input.fatherId !== undefined || dobChanged) {
     await validateParents(
       ctx.farmId,
       pigId,
@@ -607,6 +612,23 @@ export async function updatePig(ctx: Ctx, pigId: string, input: PigUpdateInput) 
       input.fatherId === undefined ? existing.fatherId : input.fatherId,
       input.dateOfBirth ?? existing.dateOfBirth
     );
+  }
+  if (dobChanged) {
+    const youngerOrSame = await db.pig.findFirst({
+      where: {
+        farmId: ctx.farmId,
+        OR: [{ motherId: pigId }, { fatherId: pigId }],
+        dateOfBirth: { lte: input.dateOfBirth },
+      },
+      select: { tagId: true, name: true, dateOfBirth: true },
+    });
+    if (youngerOrSame)
+      throw new ServiceError(
+        "INVALID_PARENT",
+        `A pig must be born before its offspring: ${displayTag(youngerOrSame)} was born ${youngerOrSame.dateOfBirth
+          .toISOString()
+          .slice(0, 10)}`,
+      );
   }
   if (input.sex && input.sex !== existing.sex) {
     const [asMother, asFather, asSow] = await Promise.all([

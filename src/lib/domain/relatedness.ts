@@ -21,7 +21,10 @@
 // An unknown parent adds nothing: two pigs whose parents are not recorded cannot be shown to
 // be related, so the check only knows what the records say.
 
-/** Distances adding up to this or less are too close. */
+/**
+ * Distances adding up to this or less are too close. The ONE place this number lives: never
+ * hard-code it elsewhere (see src/lib/domain/breeding-rules.md, rule 1).
+ */
 export const MAX_RELATEDNESS_SUM = 4;
 
 export interface ParentLinks {
@@ -113,7 +116,7 @@ export function compareAncestry(a: Map<string, number>, b: Map<string, number>):
   };
 }
 
-/** Can these two pigs be bred? Walks the family tree up to 4 generations for each. */
+/** Can these two pigs be bred? Walks the family tree up to MAX_RELATEDNESS_SUM generations for each. */
 export async function checkRelatedness(aId: string, bId: string, lookup: ParentLookup): Promise<Relatedness> {
   if (aId === bId) return { related: true, ancestorId: aId, distanceA: 0, distanceB: 0, description: describeRelationship(0, 0) };
   const [a, b] = await Promise.all([ancestorDistances(aId, lookup), ancestorDistances(bId, lookup)]);

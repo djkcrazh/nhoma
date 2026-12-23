@@ -17,7 +17,7 @@ export function farmParentLookup(farmId: string): ParentLookup {
   };
 }
 
-/** Are these two pigs too closely related to breed? Walks up to 4 generations for each. */
+/** Are these two pigs too closely related to breed? Walks up to MAX_RELATEDNESS_SUM generations for each. */
 export function pairRelatedness(farmId: string, aId: string, bId: string): Promise<Relatedness> {
   return checkRelatedness(aId, bId, farmParentLookup(farmId));
 }
