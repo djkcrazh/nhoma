@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { MAX_NAME_LENGTH, MAX_TAG_LENGTH } from "@/lib/domain/names";
+import { INVISIBLE_CHARACTERS, MAX_NAME_LENGTH, MAX_TAG_LENGTH } from "@/lib/domain/names";
+import { MAX_OVERRIDE_REASON_LENGTH } from "@/lib/domain/relatedness";
 
 export const sexSchema = z.enum(["MALE", "FEMALE"]);
 
@@ -33,7 +34,11 @@ const tagField = z
   .regex(/^[A-Za-z0-9-_]+$/, "Letters, numbers, dashes only");
 
 // A name is free text: "A100", "Bella", anything. It only has to fit and be unique on the farm.
-const nameField = z.string().trim().max(MAX_NAME_LENGTH, `A name can be at most ${MAX_NAME_LENGTH} characters`);
+const nameField = z
+  .string()
+  .trim()
+  .max(MAX_NAME_LENGTH, `A name can be at most ${MAX_NAME_LENGTH} characters`)
+  .refine((n) => !INVISIBLE_CHARACTERS.test(n), "A name cannot contain invisible or control characters");
 
 export const pigCreateSchema = z
   .object({
@@ -100,7 +105,7 @@ export const breedingCreateSchema = z.object({
   boarId: z.string().optional().nullable(),
   crossingDate: dateNotFuture,
   // Needed only when the pair is too closely related and the person goes ahead anyway.
-  overrideReason: z.string().trim().max(500).optional().nullable(),
+  overrideReason: z.string().trim().max(MAX_OVERRIDE_REASON_LENGTH).optional().nullable(),
 });
 
 export const farrowSchema = z.object({

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   NAME_COUNT,
   NAME_LETTERS,
+  INVISIBLE_CHARACTERS,
   composeTag,
+  nameKey,
   isValidName,
   nameToOrdinal,
   ordinalToName,
@@ -70,6 +72,20 @@ describe("pig names", () => {
     expect(composeTag("", "A100", "B100")).toBe("");
     // 12 letters and digits plus two dashes
     expect(composeTag("C100", "A100", "B100")).toHaveLength(14);
+  });
+
+  it("compares names ignoring case, spaces and Unicode look-alike forms", () => {
+    expect(nameKey("  Rosie ")).toBe("rosie");
+    expect(nameKey("ＲＯＳＩＥ")).toBe("rosie"); // full-width letters
+    expect(nameKey("ﬁfi")).toBe("fifi"); // the "fi" ligature
+  });
+
+  it("spots invisible characters that would make two names look the same", () => {
+    expect(INVISIBLE_CHARACTERS.test("Ros\u200Bie")).toBe(true); // zero-width space
+    expect(INVISIBLE_CHARACTERS.test("Ros\u200Die")).toBe(true); // zero-width joiner
+    expect(INVISIBLE_CHARACTERS.test("Ros\u0007ie")).toBe(true); // control character
+    expect(INVISIBLE_CHARACTERS.test("Ama's sow 2")).toBe(false);
+    expect(INVISIBLE_CHARACTERS.test("Rosé")).toBe(false);
   });
 
   it("suggests the lowest free name, ignoring case and names outside the scheme", () => {

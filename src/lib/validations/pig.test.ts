@@ -29,6 +29,13 @@ describe("pig name", () => {
     expect(r.success && r.data.name).toBe("Bella");
   });
 
+  it("refuses invisible or control characters", () => {
+    const r = pigCreateSchema.safeParse({ ...base, tagId: "T-1", name: "Ros\u200Bie" });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues[0].message).toBe("A name cannot contain invisible or control characters");
+    expect(pigCreateSchema.safeParse({ ...base, tagId: "T-1", name: "Rosé" }).success).toBe(true);
+  });
+
   it("is capped at 64 characters", () => {
     expect(pigCreateSchema.safeParse({ ...base, tagId: "T-1", name: "x".repeat(64) }).success).toBe(true);
     expect(pigCreateSchema.safeParse({ ...base, tagId: "T-1", name: "x".repeat(65) }).success).toBe(false);

@@ -160,11 +160,9 @@ export async function checkTagAction(tagId: string) {
   return run(async () => {
     const ctx = await requireCtx();
     assertCan(ctx.role, "pig:view");
-    const existing = await db.pig.findFirst({
-      where: { farmId: ctx.farmId, tagId },
-      select: { id: true },
-    });
-    return { available: !existing };
+    // The same rule the save uses: any case, and the names of pigs without a tag.
+    const clash = await pigs.findTagClash(ctx.farmId, tagId.trim());
+    return { available: !clash };
   });
 }
 

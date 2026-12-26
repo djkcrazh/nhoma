@@ -6,6 +6,7 @@ import { getSettings } from "./settings.service";
 import { ServiceError, syncStatus } from "./pig.service";
 import { displayTag } from "./pig-label";
 import { pairRelatedness } from "./relatedness.service";
+import { MAX_OVERRIDE_REASON_LENGTH, MIN_OVERRIDE_REASON_LENGTH } from "@/lib/domain/relatedness";
 import { gestation } from "@/lib/domain/compute";
 
 export async function recordCrossing(
@@ -44,6 +45,10 @@ export async function recordCrossing(
     const relation = await pairRelatedness(ctx.farmId, sow.id, boar.id);
     if (relation.related) {
       overrideReason = input.overrideReason?.trim() || null;
+      if (overrideReason && overrideReason.length > MAX_OVERRIDE_REASON_LENGTH)
+        throw new ServiceError("INVALID_INPUT", `The reason can be at most ${MAX_OVERRIDE_REASON_LENGTH} characters`);
+      if (overrideReason && (overrideReason.match(/[\p{L}\p{N}]/gu) ?? []).length < MIN_OVERRIDE_REASON_LENGTH)
+        overrideReason = null; // "." or "??" is not a reason
       if (!overrideReason)
         throw new ServiceError(
           "TOO_RELATED",
@@ -73,7 +78,8 @@ export async function recordCrossing(
     summary:
       `Crossed ${displayTag(sow)}; due ${g.expectedFarrowingDate.toISOString().slice(0, 10)}` +
       (overrideReason ? `; too closely related, bred anyway: ${overrideReason}` : ""),
-    after: input,
+    // The reason is recorded only when it was needed; one sent for an unrelated pair is dropped.
+    after: { ...input, overrideReason: overrideReason ?? undefined },
   });
   return breeding;
 }

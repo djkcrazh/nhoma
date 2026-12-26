@@ -3,7 +3,7 @@ import datetime
 import random
 import re
 
-from nhoma_evals.pigs import make_pigs
+from nhoma_evals.pigs import MIN_PARENT_AGE_GAP_DAYS, make_pigs
 from nhoma_evals.styles import (
     GAP_DATE_FORMATS, SUPPORTED_DATE_FORMATS, Style, format_date, random_style, render, render_weight, truth_mapping,
 )
@@ -37,6 +37,21 @@ def test_parents_exist_earlier_in_the_list_and_have_the_right_sex():
         if p.father:
             j, father = by_tag[p.father]
             assert j < i and father.sex == "MALE"
+
+
+def test_every_parent_is_older_than_its_offspring():
+    """The app refuses a parent born on or after its child, so the corpus must never contain one."""
+    gap = datetime.timedelta(days=MIN_PARENT_AGE_GAP_DAYS)
+    for seed in range(40):
+        pigs = make(seed, 80)
+        born = {p.tag: p.date_of_birth for p in pigs}
+        for p in pigs:
+            for parent in (p.mother, p.father):
+                if parent:
+                    assert born[parent] <= p.date_of_birth - gap, (seed, p.tag, parent)
+    # and the herd still records parents for most of its young
+    young = [p for p in make(5, 120) if p.role != "sow" or p.mother]
+    assert sum(1 for p in young if p.mother) > len(young) // 4
 
 
 def test_roles_match_sex_and_castration():

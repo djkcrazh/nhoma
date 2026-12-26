@@ -11,8 +11,17 @@
 
 export const MAX_NAME_LENGTH = 64;
 
-/** What makes two names the same: case and surrounding spaces do not matter. Stored as Pig.nameKey. */
-export const nameKey = (name: string) => name.trim().toLowerCase();
+/**
+ * What makes two names the same: case, surrounding spaces and Unicode look-alike forms (NFKC:
+ * full-width letters, ligatures) do not matter. Stored as Pig.nameKey.
+ */
+export const nameKey = (name: string) => name.normalize("NFKC").trim().toLowerCase();
+
+/**
+ * Characters a name may not contain: control and invisible format characters (zero-width
+ * space, joiners, direction marks...), which would let "Rosie" and "Ros\u200Bie" look identical.
+ */
+export const INVISIBLE_CHARACTERS = /[\p{Cc}\p{Cf}]/u;
 export const MAX_TAG_LENGTH = 128;
 
 export const NAME_LETTERS = "ABCDEFGHJKLMNPQRSTUVWYZ";

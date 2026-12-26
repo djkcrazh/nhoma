@@ -69,6 +69,11 @@ model Pig {
   // lower(trim(name)): what makes two names "the same". Unique per farm, so "Rex" and "REX"
   // can never both be saved, even by two requests at the same moment. Set with `name`.
   nameKey          String?
+  // lower(tag, or name when there is no tag): the label a pig is shown and linked by. Computed
+  // BY POSTGRES (a generated column, see the migration), never written by the app, and unique
+  // per farm, so two pigs can never answer to one label, whatever the case and however many
+  // requests race. Declared as a dbgenerated default so Prisma never writes it and sees no drift.
+  labelKey         String?   @default(dbgenerated("lower(COALESCE(\"tagId\", name))"))
   breed            String
   sex              String // MALE | FEMALE
   dateOfBirth      DateTime
@@ -101,6 +106,7 @@ model Pig {
 
   @@unique([farmId, tagId])
   @@unique([farmId, nameKey])
+  @@unique([farmId, labelKey])
   @@index([farmId, status])
   @@index([farmId, sex])
   @@index([farmId, breed])

@@ -27,6 +27,11 @@
  */
 export const MAX_RELATEDNESS_SUM = 4;
 
+/** An override reason must say something (at least this many letters or digits)... */
+export const MIN_OVERRIDE_REASON_LENGTH = 3;
+/** ...and fit on a breeding record. Checked in the service, not only in the form. */
+export const MAX_OVERRIDE_REASON_LENGTH = 500;
+
 export interface ParentLinks {
   motherId: string | null;
   fatherId: string | null;

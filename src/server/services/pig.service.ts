@@ -141,7 +141,8 @@ async function validateParents(
     if (!parent) throw new ServiceError("INVALID_PARENT", `${label} not found`);
     if (parent.sex !== expectedSex)
       throw new ServiceError("INVALID_PARENT", `${label} must be ${expectedSex === "FEMALE" ? "female" : "male"}`);
-    if (childDob && parent.dateOfBirth >= childDob)
+    // By calendar day, like the CSV import and birth-date edits: the same day is refused too.
+    if (childDob && parent.dateOfBirth.toISOString().slice(0, 10) >= childDob.toISOString().slice(0, 10))
       throw new ServiceError("INVALID_PARENT", `${label} must be born before the pig`);
     // Cycle detection: walk this parent's ancestors; the pig must not appear.
     if (pigId) {
@@ -173,8 +174,9 @@ const notSelf = (excludeId?: string) => (excludeId ? { id: { not: excludeId } } 
  * Tags are unique per farm, ignoring case (the CSV import matches them that way). A pig with no
  * tag is linked to by its name, so a new tag must not be such a pig's name either.
  */
-async function assertUniqueTag(farmId: string, tagId: string, excludeId?: string) {
-  const clash = await db.pig.findFirst({
+/** Who already answers to this tag: a pig with that tag (any case), or a tagless pig with that name. */
+export async function findTagClash(farmId: string, tagId: string, excludeId?: string) {
+  return db.pig.findFirst({
     where: {
       farmId,
       ...notSelf(excludeId),
@@ -182,6 +184,10 @@ async function assertUniqueTag(farmId: string, tagId: string, excludeId?: string
     },
     select: { tagId: true },
   });
+}
+
+async function assertUniqueTag(farmId: string, tagId: string, excludeId?: string) {
+  const clash = await findTagClash(farmId, tagId, excludeId);
   if (clash)
     throw new ServiceError(
       "DUPLICATE_TAG_ID",
@@ -227,6 +233,8 @@ function translateUniqueViolation(e: unknown): never {
     const target = String((e.meta as { target?: unknown } | undefined)?.target ?? "");
     if (target.includes("name"))
       throw new ServiceError("DUPLICATE_NAME", "Can't have two pigs with the same name.");
+    if (target.includes("labelKey"))
+      throw new ServiceError("DUPLICATE_TAG_ID", "That Tag ID (or the name of a pig without a tag) is already used.");
     if (target.includes("tagId")) throw new ServiceError("DUPLICATE_TAG_ID", "That Tag ID already exists.");
   }
   throw e;
@@ -563,6 +571,8 @@ export async function createPig(ctx: Ctx, input: PigCreateInput) {
   const settings = await getSettings(ctx.farmId);
   const name = input.name?.trim() || null;
   const tagId = input.tagId?.trim() || null;
+  // The form schema says this too; the service says it again for every other caller.
+  if (!tagId && !name) throw new ServiceError("INVALID_INPUT", "A pig needs a Tag ID or a name");
   if (tagId) await assertUniqueTag(ctx.farmId, tagId);
   if (name) await assertUniqueName(ctx.farmId, name);
   if (name && !tagId) await assertNameNotATag(ctx.farmId, name);

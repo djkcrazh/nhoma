@@ -376,7 +376,7 @@
    "date_of_birth": "2025-01-23",
    "weight_kg": null,
    "mother": null,
-   "father": "NP-001",
+   "father": null,
    "castrated": null,
    "notes": ""
   },

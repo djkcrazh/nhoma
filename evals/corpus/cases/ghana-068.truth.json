@@ -261,7 +261,7 @@
    "date_of_birth": "2025-02-07",
    "weight_kg": 280.0,
    "mother": null,
-   "father": "PIG_001",
+   "father": "PIG_002",
    "castrated": null,
    "notes": ""
   },
@@ -573,7 +573,7 @@
    "date_of_birth": "2025-03-05",
    "weight_kg": 266.4,
    "mother": "PIG_003",
-   "father": "PIG_001",
+   "father": "PIG_002",
    "castrated": false,
    "notes": "pen 3"
   },
@@ -609,7 +609,7 @@
    "date_of_birth": "2025-02-16",
    "weight_kg": 278.3,
    "mother": null,
-   "father": "PIG_001",
+   "father": "PIG_002",
    "castrated": null,
    "notes": "vaccinated"
   },

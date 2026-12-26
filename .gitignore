@@ -50,3 +50,6 @@ evals/.venv/
 evals/runs/
 __pycache__/
 .pytest_cache/
+.gstack/
+# Workspace scratch space: attachments, backups, production env files. Never commit.
+.context/

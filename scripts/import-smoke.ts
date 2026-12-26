@@ -33,7 +33,7 @@
 import assert from "node:assert/strict";
 import { db } from "@/server/db"; // the database connection
 import { exportPigs, importPigs, type ImportRow } from "@/server/services/import.service"; // the function under test
-import { ServiceError, createPig, updatePig, getPigByTag, getPigLineage, listPigs, markSold, searchPigOptions, suggestNextName } from "@/server/services/pig.service"; // the error type the server raises on purpose, plus the pig writers/readers
+import { ServiceError, createPig, findTagClash, updatePig, getPigByTag, getPigLineage, listPigs, markSold, searchPigOptions, suggestNextName } from "@/server/services/pig.service"; // the error type the server raises on purpose, plus the pig writers/readers
 import { exportBreedings, listActivePregnancies, listRecentLitters, recordCrossing, recordFarrowing } from "@/server/services/breeding.service";
 import { recentWeightUpdates, recordWeight } from "@/server/services/weight.service";
 import { listNotifications, reconcileFarm } from "@/server/services/notification.service";
@@ -52,8 +52,25 @@ const ok = (name: string) => {
   console.log(`  ok  ${name}`);
 };
 
+// Refuse to run against anything but a local database: this script creates farms, users and
+// pigs. Set ALLOW_NONLOCAL_TEST_DB=1 only for a throwaway remote database you own.
+function assertLocalDatabase() {
+  const host = (() => {
+    try {
+      return new URL(process.env.DATABASE_URL ?? "").hostname;
+    } catch {
+      return "";
+    }
+  })();
+  if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(host) && process.env.ALLOW_NONLOCAL_TEST_DB !== "1") {
+    console.error(`Refusing to run: DATABASE_URL points at "${host || "(unreadable)"}", not a local database.`);
+    process.exit(2);
+  }
+}
+
 // `async function main()` = `async def main():`. Everything inside awaits database calls.
 async function main() {
+  assertLocalDatabase();
   // ---- SETUP: a brand-new farm and an admin user, unique per run (the timestamp avoids clashes) ----
   const stamp = Date.now();
   const farm = await db.farm.create({ data: { name: "Import smoke farm", joinCode: `SM${stamp}` } });
@@ -433,6 +450,65 @@ async function main() {
   const bad = labels.filter((l) => /\bnull\b|\(unnamed\)|undefined/.test(l));
   assert.deepEqual(bad, [], "no label, alert or audit entry may say null, undefined or (unnamed)");
   ok(`a tagless pig shows its name in pregnancies, litters, weights, profile, family tree, list, exports, ${alerts.length} alerts and ${audits.length} audit entries`);
+
+
+  // ========== SECTION 10: fixes from the outside review of PR #6 ==========
+  console.log("outside-review fixes");
+  const add = (extra: object) =>
+    createPig(ctx, { breed: "Duroc", sex: "FEMALE", dateOfBirth: new Date("2020-01-01"), ...extra } as never);
+  const isCode = (code: string) => (e: unknown) => e instanceof ServiceError && e.code === code;
+
+  // Postgres owns label uniqueness: tags racing in different case, and a tag racing a tagless name.
+  for (let round = 0; round < 5; round++) {
+    const caseRace = await Promise.allSettled([add({ tagId: `RACE-${round}` }), add({ tagId: `race-${round}` })]);
+    assert.equal(caseRace.filter((r) => r.status === "fulfilled").length, 1, `case race, round ${round}`);
+    const crossRace = await Promise.allSettled([add({ tagId: `X-${round}` }), add({ name: `x-${round}` })]);
+    assert.equal(crossRace.filter((r) => r.status === "fulfilled").length, 1, `tag-vs-name race, round ${round}`);
+    for (const r of [...caseRace, ...crossRace])
+      if (r.status === "rejected")
+        assert.ok(isCode("DUPLICATE_TAG_ID")(r.reason) || isCode("NAME_IS_A_TAG")(r.reason), String(r.reason));
+  }
+  ok("five rounds of racing saves: one label always means one pig (tags in any case, tag vs tagless name)");
+
+  // labelKey is computed by Postgres and follows every change.
+  const keyed = await add({ tagId: "AbC-1", name: "Zoe" });
+  const keyOf = async (id: string) => (await db.pig.findUniqueOrThrow({ where: { id } })).labelKey;
+  assert.equal(await keyOf(keyed.id), "abc-1");
+  await updatePig(ctx, keyed.id, { tagId: null });
+  assert.equal(await keyOf(keyed.id), "zoe");
+  ok("the label key is the lower-cased tag, or the name when there is no tag, kept by Postgres");
+
+  // The live tag check gives the same answer as the save.
+  assert.ok(await findTagClash(farm.id, "abc-1") === null, "freed tag is available again");
+  assert.ok(await findTagClash(farm.id, "zoe"), "a tagless pig's name is not available as a tag");
+  assert.ok(await findTagClash(farm.id, "n-1"), "tags match in any case");
+  ok("the form's live tag check uses the same rule as saving");
+
+  // createPig, called directly, still needs a tag or a name.
+  await assert.rejects(() => add({}), isCode("INVALID_INPUT"));
+  ok("a pig with neither a tag nor a name is refused by the service, not only by the form");
+
+  // A parent born the same day is refused whatever the time of day.
+  const dawnSow = await add({ tagId: "DAWN-SOW", dateOfBirth: new Date("2021-05-05T00:00:00Z") });
+  await assert.rejects(() => add({ tagId: "DUSK-KID", dateOfBirth: new Date("2021-05-05T23:00:00Z"), motherId: dawnSow.id }), isCode("INVALID_PARENT"));
+  await add({ tagId: "NEXT-DAY-KID", dateOfBirth: new Date("2021-05-06T00:30:00Z"), motherId: dawnSow.id });
+  ok("createPig compares parent and child by calendar day, like edits and the import");
+
+  // Override reasons are checked by the service, and a reason for an unrelated pair is not logged.
+  const pa = await add({ tagId: "R-DAM", dateOfBirth: new Date("2015-01-01") });
+  const pb = await createPig(ctx, { tagId: "R-SIRE", breed: "Duroc", sex: "MALE", dateOfBirth: new Date("2015-01-01") } as never);
+  const sis = await add({ tagId: "R-SIS", dateOfBirth: new Date("2017-01-01"), motherId: pa.id, fatherId: pb.id });
+  const bro = await createPig(ctx, { tagId: "R-BRO", breed: "Duroc", sex: "MALE", dateOfBirth: new Date("2017-01-01"), motherId: pa.id, fatherId: pb.id } as never);
+  const stranger = await createPig(ctx, { tagId: "R-STRANGER", breed: "Duroc", sex: "MALE", dateOfBirth: new Date("2015-01-01") } as never);
+  const crossOn = (boarId: string, overrideReason?: string) =>
+    recordCrossing(ctx, { sowId: sis.id, boarId, crossingDate: new Date("2026-12-01"), overrideReason });
+  await assert.rejects(() => crossOn(bro.id, "."), isCode("TOO_RELATED"));
+  await assert.rejects(() => crossOn(bro.id, "x".repeat(501)), isCode("INVALID_INPUT"));
+  await crossOn(stranger.id, "this pair is not related at all");
+  const strangerAudit = await db.auditLog.findFirstOrThrow({ where: { farmId: farm.id, entityId: sis.id, action: "BREEDING" } });
+  assert.equal(JSON.stringify(strangerAudit.after ?? {}).includes("not related at all"), false);
+  assert.equal((await db.breeding.findFirstOrThrow({ where: { sowId: sis.id } })).relatednessOverrideReason, null);
+  ok('an override reason like "." or over 500 characters is refused by the service; one sent for an unrelated pair is not logged');
 
   console.log(`\n${passed} checks passed`);
 }
