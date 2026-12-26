@@ -268,8 +268,10 @@ const DATE_SHAPES: Record<
 };
 
 // English month names -> 1..12. Three-letter forms and full names, plus "sept". Compared in lower case.
+// A Map, not a plain object: `.get()` only sees its own keys, so a word like "constructor" can never
+// pick up a built-in property from Object.prototype.
 // Python: MONTHS = {name: i for i, names in enumerate([("jan", "january"), ...], 1) for name in names}
-const MONTH_NUMBER: Record<string, number> = Object.fromEntries(
+const MONTH_NUMBER: ReadonlyMap<string, number> = new Map(
   [
     ["jan", "january"],
     ["feb", "february"],
@@ -308,11 +310,11 @@ export function parseDate(raw: string, format: DateFormat): string | null {
   if (!m) return null;
   const parts = { y: 0, m: 0, d: 0 };
   // Put each captured piece under its letter. m[1], m[2], m[3] are the 3 regex groups.
-  // `forEach((k, i) => ...)` = `for i, k in enumerate(shape.order)`.
+  // `for (const [i, k] of xs.entries())` = `for i, k in enumerate(shape.order)`.
   for (const [i, k] of shape.order.entries()) {
     const text = m[i + 1];
     // A spelled-out month is looked up by name; everything else is just a number.
-    const value = k === "m" && shape.monthName ? MONTH_NUMBER[text.toLowerCase()] : Number(text);
+    const value = k === "m" && shape.monthName ? MONTH_NUMBER.get(text.toLowerCase()) : Number(text);
     if (value === undefined) return null; // an unknown month word such as "Foo"
     parts[k] = k === "y" && shape.shortYear ? 2000 + value : value;
   }
