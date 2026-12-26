@@ -6,7 +6,7 @@ readiness, alerts, and farm analytics. Built per [PLAN.md](./PLAN.md).
 
 ## Stack
 
-Next.js (App Router) · TypeScript · Prisma + SQLite (dev) / PostgreSQL-ready ·
+Next.js (App Router) · TypeScript · Python (evals) · Prisma + SQLite (dev) / PostgreSQL-ready ·
 Auth.js credentials (bcrypt, JWT) · Zod · Tailwind v4 + Radix · TanStack
 Table/Query · Zustand · Recharts · PapaParse.
 
