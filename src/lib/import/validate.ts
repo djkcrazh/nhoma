@@ -60,6 +60,10 @@ export interface ExistingPig {
   sex: string;
   /** Soft-deleted pigs keep their tag (unique per farm) but cannot be parents. */
   deleted: boolean;
+  /** YYYY-MM-DD. Needed to check that a parent is older than its offspring. */
+  dateOfBirth?: string;
+  /** True when this pig has no tag and is known here by its name. */
+  byName?: boolean;
 }
 
 // Tidy one row. Python version:
@@ -106,7 +110,8 @@ export interface ValidatedImport {
 //   1. the pig-level rules in `pigCreateSchema` (required fields, formats, ranges)
 //   2. the tag is not already used on the farm (including by a removed pig)
 //   3. the tag is not duplicated earlier in the same file
-//   4. mother/father: exist (on the farm or in the file), are the right sex, are not the pig itself
+//   4. mother/father: exist (on the farm or in the file), are the right sex, are not the pig itself,
+//      and were born BEFORE this pig (so a family loop is impossible)
 //   5. "lineage": a pig whose in-file parent failed validation also fails
 export function validateImportRows(
   rows: ImportRow[],
@@ -123,11 +128,11 @@ export function validateImportRows(
   // parent listed AFTER its child in the file still resolves — file order
   // must not matter, since pass 1 creates every valid row before pass 2 links.
   // fileTags = {lowercased tag: {sex, row}} for every pig in THIS file.
-  const fileTags = new Map<string, { sex: string; row: number }>();
+  const fileTags = new Map<string, { sex: string; row: number; dateOfBirth: string }>();
   for (const { row, data: r } of normalized) {
     // `const { row, data: r } of normalized` unpacks each item: `row` = item["row"], `r` = item["data"].
     if (r.tagId && !fileTags.has(r.tagId.toLowerCase())) {
-      fileTags.set(r.tagId.toLowerCase(), { sex: r.sex, row });
+      fileTags.set(r.tagId.toLowerCase(), { sex: r.sex, row, dateOfBirth: r.dateOfBirth });
     }
   }
 
@@ -173,13 +178,18 @@ export function validateImportRows(
           ),
       );
     }
+    // A pig needs a tag here: parents are linked by tag. The schema's own "tag or name" check is
+    // skipped when another field already failed, so say it explicitly (once).
+    if (!r.tagId && !errors.some((e) => e.startsWith("tagId:"))) errors.push("tagId: Tag ID is required");
     // Is this tag already on the farm?
     const taken = r.tagId ? existingByTag.get(r.tagId.toLowerCase()) : undefined;
     if (taken)
       errors.push(
         taken.deleted
           ? `Tag ID "${r.tagId}" belongs to a removed pig and cannot be reused`
-          : `Tag ID "${r.tagId}" already exists on the farm`,
+          : taken.byName
+            ? `Tag ID "${r.tagId}" is the name of a pig on the farm that has no tag`
+            : `Tag ID "${r.tagId}" already exists on the farm`,
       );
     // Is the tag repeated earlier in this same file?
     const firstOccurrence = r.tagId ? fileTags.get(r.tagId.toLowerCase()) : undefined;
@@ -205,6 +215,19 @@ export function validateImportRows(
       // Wrong sex (e.g. a boar listed as the mother). `a ?? b` = `a if a is not None else b`.
       else if ((onFarm?.sex ?? inFile?.sex) !== wantSex)
         errors.push(`${label} "${ref}" is not ${wantSex === "FEMALE" ? "female" : "male"}`);
+      else {
+        // A parent must be born before its offspring. Every link then points to an older pig, so a
+        // loop (A is B's mother and B is A's mother) is impossible and the family tree stays a
+        // tree. It also catches a swapped column or a wrong year before it corrupts the
+        // inbreeding check. If either date is unreadable, that row already reports its own error.
+        const parentDob = onFarm?.dateOfBirth ?? inFile?.dateOfBirth;
+        const p = parentDob ? Date.parse(parentDob) : NaN;
+        const c = Date.parse(r.dateOfBirth);
+        if (!Number.isNaN(p) && !Number.isNaN(c) && p >= c)
+          errors.push(
+            `${label} "${ref}" (born ${parentDob}) must be born before this pig (born ${r.dateOfBirth})`,
+          );
+      }
     }
 
     // The verdict: ok exactly when there are no errors.

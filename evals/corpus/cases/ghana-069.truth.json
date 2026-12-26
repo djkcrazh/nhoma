@@ -345,7 +345,7 @@
    "role": "boar",
    "date_of_birth": "2025-01-21",
    "weight_kg": 280.0,
-   "mother": "PIG_005",
+   "mother": "PIG_004",
    "father": null,
    "castrated": null,
    "notes": ""

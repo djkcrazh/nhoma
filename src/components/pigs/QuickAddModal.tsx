@@ -4,14 +4,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/Modal";
-import { PigPicker } from "./PigPicker";
+import { PigPicker, type PickedPig } from "./PigPicker";
+import { composeTag, MAX_NAME_LENGTH, MAX_TAG_LENGTH } from "@/lib/domain/names";
 import { Icon } from "@/components/ui/NhomaIcons";
 import { useQuickAddStore } from "@/stores/quickAdd";
 import {
+  checkNameAction,
   checkTagAction,
   createPigAction,
+  getPigNamesAction,
   listBreedsAction,
-  suggestTagAction,
+  suggestNameAction,
 } from "@/server/actions";
 
 const DOB_SHORTCUTS = [
@@ -30,41 +33,76 @@ export function QuickAddModal() {
   const router = useRouter();
   const { isOpen, defaults, close, setDefaults } = useQuickAddStore();
 
-  const [tagId, setTagId] = useState("");
+  // The name and the tag are PRE-FILLED but always editable, and neither has to follow a scheme.
+  //   name = what the person typed, else the next free A100-style name the server suggested
+  //   tag  = what the person typed, else the recommendation built from the name and the parents
+  // Because both are derived while "not typed", changing the parents or the name
+  // re-recommends the tag by itself, in any order, until the person types their own tag.
+  // The only hard rule is that two pigs cannot share a name.
+  const [suggestedName, setSuggestedName] = useState("");
+  const [nameOverride, setNameOverride] = useState<string | null>(null);
+  const [nameStatus, setNameStatus] = useState<"idle" | "checking" | "ok" | "taken">("idle");
+  const [tagOverride, setTagOverride] = useState<string | null>(null);
   const [tagStatus, setTagStatus] = useState<"idle" | "checking" | "ok" | "taken">("idle");
   const [breed, setBreed] = useState("");
   const [breeds, setBreeds] = useState<string[]>([]);
   const [sex, setSex] = useState<"MALE" | "FEMALE" | null>(null);
   const [dob, setDob] = useState(isoDaysAgo(0));
   const [weight, setWeight] = useState("");
-  const [mother, setMother] = useState<{ id: string; tagId: string } | null>(null);
-  const [father, setFather] = useState<{ id: string; tagId: string } | null>(null);
+  const [mother, setMother] = useState<PickedPig | null>(null);
+  const [father, setFather] = useState<PickedPig | null>(null);
   const [castrated, setCastrated] = useState(false);
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [addedCount, setAddedCount] = useState(0);
 
-  const tagRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
   const tagCheckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const nameCheckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // The name a response belongs to; a late answer for an older name is ignored.
+  const latestName = useRef("");
+
+  const name = nameOverride ?? suggestedName;
+  const recommendedTag = name.trim() ? composeTag(name.trim(), father?.name, mother?.name) : "";
+  const tagId = tagOverride ?? recommendedTag;
 
   const initialize = useCallback(async () => {
     setBreed(defaults.breed ?? "");
     setDob(defaults.dateOfBirth ?? isoDaysAgo(0));
     setMother(defaults.motherId ? { id: defaults.motherId, tagId: defaults.motherTag ?? "" } : null);
     setFather(defaults.fatherId ? { id: defaults.fatherId, tagId: defaults.fatherTag ?? "" } : null);
+    setSuggestedName(""); // never show the previous session's suggestion while the new one loads
+    setNameOverride(null);
+    setTagOverride(null);
+    setNameStatus("idle");
+    setTagStatus("idle");
     setSex(null);
     setWeight("");
     setCastrated(false);
     setNotes("");
     setErrors({});
-    const [tagRes, breedRes] = await Promise.all([suggestTagAction(), listBreedsAction()]);
-    if (tagRes.ok) {
-      setTagId(tagRes.data);
-      setTagStatus("ok");
+    const parentIds = [defaults.motherId, defaults.fatherId].filter((x): x is string => !!x);
+    const [nameRes, breedRes, parentRes] = await Promise.all([
+      suggestNameAction(),
+      listBreedsAction(),
+      parentIds.length ? getPigNamesAction(parentIds) : Promise.resolve(null),
+    ]);
+    if (nameRes.ok) {
+      setSuggestedName(nameRes.data ?? "");
+      setNameStatus(nameRes.data ? "ok" : "idle");
     }
     if (breedRes.ok) setBreeds(breedRes.data);
-    setTimeout(() => tagRef.current?.select(), 60);
+    // Pre-filled parents (e.g. from a farrowing) need their names for the recommended tag.
+    if (parentRes?.ok) {
+      const byId = new Map(parentRes.data.map((p) => [p.id, p]));
+      const m = defaults.motherId ? byId.get(defaults.motherId) : undefined;
+      const f = defaults.fatherId ? byId.get(defaults.fatherId) : undefined;
+      if (m) setMother({ id: m.id, tagId: m.tagId, name: m.name });
+      if (f) setFather({ id: f.id, tagId: f.tagId, name: f.name });
+    }
+    setTimeout(() => nameRef.current?.select(), 60);
   }, [defaults]);
 
   useEffect(() => {
@@ -78,10 +116,43 @@ export function QuickAddModal() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  // Live duplicate detection, debounced from the input handler
+  // Typing a name: nothing to validate except that nobody else has it.
+  function onNameChange(value: string) {
+    setNameOverride(value);
+    setErrors((e) => ({ ...e, name: "" }));
+    if (nameCheckTimer.current) clearTimeout(nameCheckTimer.current);
+    const next = value.trim();
+    latestName.current = next;
+    if (!next) return setNameStatus("idle");
+    if (next === suggestedName) return setNameStatus("ok");
+    setNameStatus("checking");
+    nameCheckTimer.current = setTimeout(async () => {
+      const res = await checkNameAction(next);
+      if (latestName.current !== next) return; // the person has typed something else since
+      if (res.ok) setNameStatus(res.data.available ? "ok" : "taken");
+    }, 250);
+  }
+
+  function resetName() {
+    if (nameCheckTimer.current) clearTimeout(nameCheckTimer.current);
+    latestName.current = suggestedName;
+    setNameOverride(null);
+    setNameStatus(suggestedName ? "ok" : "idle");
+    setErrors((e) => ({ ...e, name: "" }));
+  }
+
+  // Two pigs cannot share a name: warn and let the person type another. Nothing else is cleared.
+  function warnDuplicateName() {
+    setNameStatus("taken");
+    setErrors((e) => ({ ...e, name: "Can't have two pigs with the same name" }));
+    toast.warning("Can't have two pigs with the same name. Please enter a different name.");
+    setTimeout(() => nameRef.current?.select(), 60);
+  }
+
+  // Typing a tag: live duplicate detection, debounced from the input handler.
   function onTagChange(value: string) {
     const next = value.toUpperCase();
-    setTagId(next);
+    setTagOverride(next);
     if (tagCheckTimer.current) clearTimeout(tagCheckTimer.current);
     if (!next.trim()) {
       setTagStatus("idle");
@@ -94,10 +165,20 @@ export function QuickAddModal() {
     }, 250);
   }
 
+  function resetTag() {
+    if (tagCheckTimer.current) clearTimeout(tagCheckTimer.current);
+    setTagOverride(null);
+    setTagStatus("idle");
+  }
+
   async function submit(addAnother: boolean) {
     const errs: Record<string, string> = {};
-    if (!tagId.trim()) errs.tagId = "Required";
-    if (tagStatus === "taken") errs.tagId = "This tag ID already exists";
+    if (nameStatus === "taken") {
+      warnDuplicateName();
+      return;
+    }
+    if (!name.trim() && !tagId.trim()) errs.tagId = "Enter a name or a Tag ID";
+    else if (tagStatus === "taken") errs.tagId = "This tag ID already exists";
     if (!breed.trim()) errs.breed = "Required";
     if (!sex) errs.sex = "Choose a sex";
     if (!dob) errs.dob = "Required";
@@ -108,7 +189,8 @@ export function QuickAddModal() {
 
     setBusy(true);
     const res = await createPigAction({
-      tagId: tagId.trim(),
+      name: name.trim() || undefined,
+      tagId: tagId.trim() || undefined,
       breed: breed.trim(),
       sex,
       dateOfBirth: dob,
@@ -123,11 +205,12 @@ export function QuickAddModal() {
     if (!res.ok) {
       toast.error(res.error);
       if (res.code === "DUPLICATE_TAG_ID") setTagStatus("taken");
+      if (res.code === "DUPLICATE_NAME") warnDuplicateName();
       return;
     }
 
     toast.success(`Added ${res.data.tagId}`, {
-      action: { label: "View", onClick: () => router.push(`/pigs/${res.data.tagId}`) },
+      action: { label: "View", onClick: () => router.push(`/pigs/${encodeURIComponent(res.data.tagId)}`) },
     });
     router.refresh();
 
@@ -147,12 +230,16 @@ export function QuickAddModal() {
       setCastrated(false);
       setNotes("");
       setErrors({});
-      const tagRes = await suggestTagAction();
-      if (tagRes.ok) {
-        setTagId(tagRes.data);
-        setTagStatus("ok");
+      // Next pig: back to the pre-filled name (the next free one) and the recommended tag.
+      setNameOverride(null);
+      setTagOverride(null);
+      setTagStatus("idle");
+      const nameRes = await suggestNameAction();
+      if (nameRes.ok) {
+        setSuggestedName(nameRes.data ?? "");
+        setNameStatus(nameRes.data ? "ok" : "idle");
       }
-      setTimeout(() => tagRef.current?.select(), 60);
+      setTimeout(() => nameRef.current?.select(), 60);
     } else {
       close();
     }
@@ -182,23 +269,42 @@ export function QuickAddModal() {
       <div className="space-y-4" onKeyDown={onKeyDown}>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="field-label" htmlFor="qa-tag">Tag ID</label>
+            <label className="field-label" htmlFor="qa-name">Name</label>
             <div className="relative">
               <input
-                id="qa-tag"
-                ref={tagRef}
-                className={`input font-tag ${errors.tagId ? "input-error" : ""}`}
-                value={tagId}
-                onChange={(e) => onTagChange(e.target.value)}
+                id="qa-name"
+                ref={nameRef}
+                className={`input font-tag ${errors.name || nameStatus === "taken" ? "input-error" : ""}`}
+                value={name}
+                maxLength={MAX_NAME_LENGTH}
+                onChange={(e) => onNameChange(e.target.value)}
                 autoComplete="off"
+                aria-describedby="qa-name-help"
               />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs">
-                {tagStatus === "checking" && <span className="text-ink-faint">…</span>}
-                {tagStatus === "ok" && tagId && <Icon.Check className="text-ok" size={13} />}
-                {tagStatus === "taken" && <span className="text-overdue">taken</span>}
+                {nameStatus === "checking" && <span className="text-ink-faint">…</span>}
+                {nameStatus === "ok" && name && <Icon.Check className="text-ok" size={13} />}
+                {nameStatus === "taken" && <span className="text-overdue">taken</span>}
               </span>
             </div>
-            {errors.tagId && <p className="field-error">{errors.tagId}</p>}
+            {errors.name ? (
+              <p className="field-error">{errors.name}</p>
+            ) : (
+              <p id="qa-name-help" className="mt-1 text-[11px] text-ink-faint">
+                {nameOverride === null ? (
+                  suggestedName ? "Next free name. Edit it or clear it." : "Optional. Any name you like."
+                ) : (
+                  <>
+                    Custom name.{" "}
+                    {suggestedName && (
+                      <button type="button" className="underline hover:text-ink" onClick={resetName}>
+                        Use {suggestedName}
+                      </button>
+                    )}
+                  </>
+                )}
+              </p>
+            )}
           </div>
           <div>
             <label className="field-label" htmlFor="qa-breed">Breed</label>
@@ -216,6 +322,43 @@ export function QuickAddModal() {
             {errors.breed && <p className="field-error">{errors.breed}</p>}
           </div>
         </div>
+
+        <div>
+          <label className="field-label" htmlFor="qa-tag">Tag ID</label>
+          <div className="relative">
+            <input
+              id="qa-tag"
+              className={`input font-tag ${errors.tagId ? "input-error" : ""}`}
+              value={tagId}
+              maxLength={MAX_TAG_LENGTH}
+              onChange={(e) => onTagChange(e.target.value)}
+              autoComplete="off"
+              aria-describedby="qa-tag-help"
+            />
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs">
+              {tagStatus === "checking" && <span className="text-ink-faint">…</span>}
+              {tagStatus === "ok" && <Icon.Check className="text-ok" size={13} />}
+              {tagStatus === "taken" && <span className="text-overdue">taken</span>}
+            </span>
+          </div>
+          {errors.tagId ? (
+            <p className="field-error">{errors.tagId}</p>
+          ) : (
+            <p id="qa-tag-help" className="mt-1 text-[11px] text-ink-faint">
+              {tagOverride === null ? (
+                "Filled in from the name and the parents (name-sire-dam). Edit it, or clear it."
+              ) : (
+                <>
+                  Custom tag.{" "}
+                  <button type="button" className="underline hover:text-ink" onClick={resetTag}>
+                    {recommendedTag && `Use ${recommendedTag}`}
+                  </button>
+                </>
+              )}
+            </p>
+          )}
+        </div>
+
 
         <div>
           <span className="field-label">Sex</span>

@@ -12,7 +12,7 @@ PIG_010,pen 3,No,25/01/2026,PIG_001,89.3,,Male,Mixed Breed
 PIG_011,pen 3,Yes,13/01/2026,,89.8,,Male,Local
 PIG_012,vaccinated,,03/04/2026,PIG_001,51.0,PIG_006,Female,Large White
 PIG_013,,,29/05/2026,,19.0,PIG_008,Female,Duroc
-PIG_014,,,07/02/2025,PIG_001,280.0,,Female,Landrace
+PIG_014,,,07/02/2025,PIG_002,280.0,,Female,Landrace
 PIG_015,sick – treated,Yes,28/01/2026,,83.8,,Male,Large White
 PIG_016,to be sold,No,08/04/2026,,45.1,PIG_005,Male,Duroc
 PIG_017,to be sold,Yes,29/07/2025,,185.5,,Male,Landrace
@@ -38,10 +38,10 @@ PIG_036,,Yes,29/06/2025,PIG_001,205.4,,Male,Mixed Breed
 PIG_037,to be sold,,16/05/2026,,25.1,PIG_003,Female,Duroc
 PIG_038,sow’s first litter,No,28/06/2025,PIG_002,208.3,,Male,Duroc
 PIG_039,,No,27/12/2025,PIG_002,105.5,,Male,Local
-PIG_040,pen 3,No,05/03/2025,PIG_001,266.4,PIG_003,Male,Landrace
+PIG_040,pen 3,No,05/03/2025,PIG_002,266.4,PIG_003,Male,Landrace
 PIG_041,,,31/05/2026,,18.1,PIG_003,Female,Landrace
 PIG_042,good mother,,17/03/2025,,260.4,PIG_007,Female,Mixed Breed
-PIG_043,vaccinated,,16/02/2025,PIG_001,278.3,,Female,Duroc
+PIG_043,vaccinated,,16/02/2025,PIG_002,278.3,,Female,Duroc
 PIG_044,sick – treated,,28/04/2026,,40.9,PIG_006,Female,Landrace
 PIG_045,vaccinated,No,18/02/2025,,276.1,PIG_008,Male,Large White
 PIG_046,vaccinated,,09/05/2026,PIG_002,30.3,PIG_005,Female,Large White

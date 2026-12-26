@@ -80,7 +80,7 @@ export function PigFamilyTreeModal({
             <Icon.ChevronDown className="rotate-90" size={14} /> Back
           </button>
           {lineage && (
-            <Link href={`/pigs/${lineage.self.tagId}`} className="btn btn-secondary btn-sm">
+            <Link href={`/pigs/${encodeURIComponent(lineage.self.tagId)}`} className="btn btn-secondary btn-sm">
               View full profile
             </Link>
           )}

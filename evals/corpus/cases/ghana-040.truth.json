@@ -331,7 +331,7 @@
    "role": "boar",
    "date_of_birth": "2025-03-11",
    "weight_kg": 254.6,
-   "mother": "PIG_007",
+   "mother": "PIG_005",
    "father": null,
    "castrated": null,
    "notes": ""
@@ -379,7 +379,7 @@
    "role": "barrow",
    "date_of_birth": "2025-03-30",
    "weight_kg": 249.6,
-   "mother": "PIG_007",
+   "mother": "PIG_005",
    "father": null,
    "castrated": null,
    "notes": ""

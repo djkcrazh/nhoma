@@ -73,7 +73,7 @@
     "no_weight"
    ],
    "pigs": 34,
-   "csv_sha256": "9671220070c36cff0bc8b05996869d6033fb0b15c1b4bf43a30ccbd3e11ae0e2"
+   "csv_sha256": "b80a1696674840584649cbfdfecb000fd53738ce384ec26dd5bb2e6032f770aa"
   },
   {
    "id": "ghana-006",
@@ -202,7 +202,7 @@
     "unseen_headers"
    ],
    "pigs": 45,
-   "csv_sha256": "5aac093ff547e9c9b28d05d7e6d4b4acb2d146827e79913b6ca339960dd7e04d"
+   "csv_sha256": "ad8939310d27d370dc2f073a50f139b49c7988dc5ad6d9a8836f34e997952b03"
   },
   {
    "id": "ghana-015",
@@ -216,7 +216,7 @@
     "unseen_headers"
    ],
    "pigs": 28,
-   "csv_sha256": "155ede45ec3f958d81ddc003c576c746a27829d0fcaac2038c1d54d952ae45e8"
+   "csv_sha256": "121522bdf523de509905aff7e55415dddde96035786a16f1facea2e91bc85df1"
   },
   {
    "id": "ghana-016",
@@ -534,7 +534,7 @@
     "unseen_headers"
    ],
    "pigs": 31,
-   "csv_sha256": "c1d4a1fda5a10a70edd7497cd48b577cb3cef86b703184c6119d180e3173cf04"
+   "csv_sha256": "c04bcc3cca8d03aeb19e850900674b93b6dbf7d62b42f8da1cedc3d08bf3242e"
   },
   {
    "id": "ghana-038",
@@ -578,7 +578,7 @@
     "GAP"
    ],
    "pigs": 47,
-   "csv_sha256": "f2f96b5687f4f2ba7f5897813fea01fdd5eece9c0cf2243603bf6c2b1114a8e5"
+   "csv_sha256": "0b9553404d070709085e479d0ecc1f0b625236799a2daa56df0628a7836e877f"
   },
   {
    "id": "ghana-041",
@@ -668,7 +668,7 @@
     "GAP"
    ],
    "pigs": 21,
-   "csv_sha256": "efde3d9b15e44516732a99bd33321e320d087a78dff6c9a4c10434dfc4d7b6cd"
+   "csv_sha256": "c58e705d3b3ebcc600fa6adf680da31565da7de16d02a66f643a0392fa7e0f31"
   },
   {
    "id": "ghana-047",
@@ -815,7 +815,7 @@
     "junk_columns"
    ],
    "pigs": 55,
-   "csv_sha256": "182d8e288a76775b6e6f8dea9a3a6afb20d36546c4e3ebfc00c0e7d064439bff"
+   "csv_sha256": "905fb7ef444d968da785259d84446939b5d90f44a8a4611b6ad37db4ac506e96"
   },
   {
    "id": "ghana-057",
@@ -988,7 +988,7 @@
     "unseen_headers"
    ],
    "pigs": 52,
-   "csv_sha256": "e842c732265b2ab63cf40e1dcfeee0073d9d5ca4d28ebe422539adca2f2266ba"
+   "csv_sha256": "4dcb4eea2a326a31ab6fc4d2e366d3c6b200dc5c73b1d26afd298c4e9433b4a3"
   },
   {
    "id": "ghana-069",
@@ -1003,7 +1003,7 @@
     "GAP"
    ],
    "pigs": 32,
-   "csv_sha256": "a41c2fa40e230acc286c43267f66a7ca9d8e8588808a7d11b904e50ca4e65e06"
+   "csv_sha256": "addd11351508134f39baa96bf63f3bceef50e73eec356438991208632a15a579"
   },
   {
    "id": "ghana-070",
@@ -1033,7 +1033,7 @@
     "blank_rows"
    ],
    "pigs": 39,
-   "csv_sha256": "ef65b8019bcedead2da998ba45743d550f421cb6ea81334d96c4f2b8bd934c95"
+   "csv_sha256": "b384457d99bd893d79d651e0bb632f7f0bfa1e367db7deff168d789d9f9eebba"
   },
   {
    "id": "ghana-072",
@@ -1149,7 +1149,7 @@
     "enc:utf-8-sig"
    ],
    "pigs": 41,
-   "csv_sha256": "aead2fece092e5937c32bfb5035deb72a57290ba57963b5d5e6376761aae7458"
+   "csv_sha256": "5f64eace23e390a4fcbff926572d7d4e4265fc8b5ceb2f1b3d9730423af1bd10"
   },
   {
    "id": "ghana-080",
@@ -1329,7 +1329,7 @@
     "junk_columns"
    ],
    "pigs": 58,
-   "csv_sha256": "2666c5a4b3491a064f6043186c7fcf42eb9fb48e67785f80f3843543be492e23"
+   "csv_sha256": "03867c4f8f8c66bc0470c4b3136520873d2b25e08a614aafd8138b938f854013"
   },
   {
    "id": "stress-011",

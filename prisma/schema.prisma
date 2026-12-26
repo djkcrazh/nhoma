@@ -59,7 +59,21 @@ model Breed {
 model Pig {
   id               String    @id @default(cuid())
   farmId           String
-  tagId            String
+  // Optional free-text label (a composed NAME-SIRE-DAM tag, a legacy tag, or empty), at most
+  // 128 characters (enforced in validation). Postgres allows many NULLs in the unique index below.
+    tagId            String?
+  // Optional friendly name, free text (up to 64 characters). Unique per farm when set; no
+  // format is enforced. Farms that want a scheme (A100, B100, ...) get it as an editable
+  // suggestion in the Add pig form. Lineage never depends on it: parents are linked by id.
+  name             String?
+  // lower(trim(name)): what makes two names "the same". Unique per farm, so "Rex" and "REX"
+  // can never both be saved, even by two requests at the same moment. Set with `name`.
+  nameKey          String?
+  // lower(tag, or name when there is no tag): the label a pig is shown and linked by. Computed
+  // BY POSTGRES (a generated column, see the migration), never written by the app, and unique
+  // per farm, so two pigs can never answer to one label, whatever the case and however many
+  // requests race. Declared as a dbgenerated default so Prisma never writes it and sees no drift.
+  labelKey         String?   @default(dbgenerated("lower(COALESCE(\"tagId\", name))"))
   breed            String
   sex              String // MALE | FEMALE
   dateOfBirth      DateTime
@@ -91,6 +105,8 @@ model Pig {
   notifications Notification[]
 
   @@unique([farmId, tagId])
+  @@unique([farmId, nameKey])
+  @@unique([farmId, labelKey])
   @@index([farmId, status])
   @@index([farmId, sex])
   @@index([farmId, breed])
@@ -121,6 +137,9 @@ model Breeding {
   boarId       String?
   crossingDate DateTime
   status       String   @default("ACTIVE") // ACTIVE | FARROWED | FAILED | ABORTED
+  // Set only when the pair was too closely related (shared ancestor within 4 steps in total)
+  // and the person chose to go ahead anyway. See src/lib/domain/relatedness.ts.
+  relatednessOverrideReason String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

@@ -66,6 +66,12 @@ class Pig:
         )
 
 
+# A parent must be born at least this many days before its offspring: exactly what the app
+# requires ("born before"; same day is refused). Kept at the minimum on purpose, so fixing the
+# corpus changed only the rows the app would refuse and old and new results stay comparable.
+MIN_PARENT_AGE_GAP_DAYS = 1
+
+
 def _weight(rng: random.Random, age_days: int, breeder: bool) -> float:
     """A believable live weight in kg: grows with age, breeders are heavy. Rounded to 1 decimal."""
     kg = rng.uniform(150, 260) if breeder else 2 + age_days * 0.55 + rng.gauss(0, 3)
@@ -97,20 +103,40 @@ def make_pigs(rng: random.Random, n: int, tag_prefix: str, tag_width: int, tag_s
             weight_kg=_weight(rng, age, breeder=True), mother=None, father=None,
             castrated=False if is_boar else None, notes=rng.choice(NOTES),
         ))
-    boars = [p.tag for p in pigs if p.sex == "MALE"]
-    sows = [p.tag for p in pigs if p.sex == "FEMALE"]
+    boars = [p for p in pigs if p.sex == "MALE"]
+    sows = [p for p in pigs if p.sex == "FEMALE"]
+
+    def parent_for(candidates: list[Pig], born: datetime.date) -> str | None:
+        """The breeder drawn at random, but only if it is old enough to be this pig's parent.
+
+        The app refuses a parent born on or after its offspring (that keeps the family tree a
+        tree), so a generated file must never contain one: that would be a data error, not a
+        formatting problem.
+
+        The random draw is made exactly as before, so every other pig in the corpus stays the
+        same; only a parent that is too young is replaced, by the oldest breeder that is old
+        enough (no extra random numbers), or by "not recorded" if none is.
+        """
+        drawn = rng.choice(candidates)
+        latest_ok = born - datetime.timedelta(days=MIN_PARENT_AGE_GAP_DAYS)
+        if drawn.date_of_birth <= latest_ok:
+            return drawn.tag
+        old_enough = [c for c in candidates if c.date_of_birth <= latest_ok]
+        return min(old_enough, key=lambda c: c.date_of_birth).tag if old_enough else None
+
     # --- offspring: 1 to 18 months old
     for i in range(n_breeders, n):
         male = rng.random() < 0.5
         age = rng.randint(30, 540)
+        born = REFERENCE_DAY - datetime.timedelta(days=age)
         barrow = male and rng.random() < 0.5            # about half the young males are castrated
         pigs.append(Pig(
             tag=tag(i), breed=rng.choice(BREEDS), sex="MALE" if male else "FEMALE",
             role=("barrow" if barrow else "boar") if male else ("sow" if age > 365 else "gilt"),
-            date_of_birth=REFERENCE_DAY - datetime.timedelta(days=age),
+            date_of_birth=born,
             weight_kg=_weight(rng, age, breeder=False),
-            mother=rng.choice(sows) if rng.random() < 0.7 else None,
-            father=rng.choice(boars) if rng.random() < 0.5 else None,
+            mother=parent_for(sows, born) if rng.random() < 0.7 else None,
+            father=parent_for(boars, born) if rng.random() < 0.5 else None,
             castrated=barrow if male else None, notes=rng.choice(NOTES),
         ))
     return pigs

@@ -107,7 +107,7 @@ describe("validateImportRows", () => {
   describe("parents", () => {
     it("resolves a parent that appears AFTER its child in the file", () => {
       const { results } = validateImportRows(
-        [row({ tagId: "KID", motherTagId: "MOM" }), row({ tagId: "MOM", sex: "FEMALE" })],
+        [row({ tagId: "KID", dateOfBirth: "2022-01-15", motherTagId: "MOM" }), row({ tagId: "MOM", sex: "FEMALE" })],
         farm(),
       );
       expect(results.map((r) => r.ok)).toEqual([true, true]);
@@ -139,8 +139,8 @@ describe("validateImportRows", () => {
     it("sinks a whole in-file lineage when the grandparent is invalid", () => {
       const rows = [
         row({ tagId: "GRAND", breed: "" }), // invalid
-        row({ tagId: "PARENT", motherTagId: "GRAND" }),
-        row({ tagId: "CHILD", motherTagId: "PARENT" }),
+        row({ tagId: "PARENT", dateOfBirth: "2022-01-15", motherTagId: "GRAND" }),
+        row({ tagId: "CHILD", dateOfBirth: "2024-01-15", motherTagId: "PARENT" }),
       ];
       const { results, valid } = validateImportRows(rows, farm());
       expect(results.map((r) => r.ok)).toEqual([false, false, false]);
@@ -149,8 +149,54 @@ describe("validateImportRows", () => {
       expect(valid).toHaveLength(0);
     });
 
+    describe("a parent must be born before its offspring", () => {
+      const fmt = (a: string, b: string) => `(born ${a}) must be born before this pig (born ${b})`;
+
+      it("rejects an in-file parent born after, or on the same day as, the child", () => {
+        const rows = [
+          row({ tagId: "MOM", dateOfBirth: "2023-01-01" }),
+          row({ tagId: "OLDER", dateOfBirth: "2022-01-01", motherTagId: "MOM" }),
+          row({ tagId: "TWIN", dateOfBirth: "2023-01-01", motherTagId: "MOM" }),
+          row({ tagId: "OK", dateOfBirth: "2023-01-02", motherTagId: "MOM" }),
+        ];
+        const { results } = validateImportRows(rows, farm());
+        expect(results.map((r) => r.ok)).toEqual([true, false, false, true]);
+        expect(results[1].errors).toContain(`Mother "MOM" ${fmt("2023-01-01", "2022-01-01")}`);
+        expect(results[2].errors).toContain(`Mother "MOM" ${fmt("2023-01-01", "2023-01-01")}`);
+      });
+
+      it("rejects a parent already on the farm who is not older", () => {
+        const f = farm({ BOAR: { sex: "MALE", dateOfBirth: "2021-06-01" } });
+        expect(errorsFor([row({ dateOfBirth: "2020-01-01", fatherTagId: "BOAR" })], f)[0]).toContain(
+          `Father "BOAR" ${fmt("2021-06-01", "2020-01-01")}`,
+        );
+        expect(errorsFor([row({ dateOfBirth: "2022-01-01", fatherTagId: "BOAR" })], f)[0]).toEqual([]);
+      });
+
+      it("makes a family loop impossible: two pigs cannot be each other's mother", () => {
+        const rows = [
+          row({ tagId: "A", dateOfBirth: "2021-01-01", motherTagId: "B" }),
+          row({ tagId: "B", dateOfBirth: "2021-06-01", motherTagId: "A" }),
+        ];
+        const { results } = validateImportRows(rows, farm());
+        expect(results.every((r) => r.ok)).toBe(false);
+        // whichever is younger names the older one first; the other names a younger parent
+        expect(results[0].ok).toBe(false);
+      });
+
+      it("says nothing extra when the pig's own date is unreadable (that row has its own error)", () => {
+        const rows = [row({ tagId: "MOM" }), row({ tagId: "KID", dateOfBirth: "not a date", motherTagId: "MOM" })];
+        const errs = validateImportRows(rows, farm()).results[1].errors;
+        expect(errs.some((e) => e.includes("must be born before"))).toBe(false);
+        expect(errs.some((e) => e.startsWith("dateOfBirth"))).toBe(true);
+      });
+    });
+
     it("does not sink a child whose parent is valid", () => {
-      const { results } = validateImportRows([row({ tagId: "MOM" }), row({ tagId: "KID", motherTagId: "MOM" })], farm());
+      const { results } = validateImportRows(
+        [row({ tagId: "MOM" }), row({ tagId: "KID", dateOfBirth: "2022-01-15", motherTagId: "MOM" })],
+        farm(),
+      );
       expect(results.every((r) => r.ok)).toBe(true);
     });
   });

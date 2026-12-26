@@ -77,7 +77,7 @@
 |---|---|---|---|
 | ghana-002 | wrong pigs imported | 6/20 | notes:dropped |
 | ghana-003 | wrong pigs imported | 0/47 | weightKg:dropped |
-| ghana-005 | wrong pigs imported | 12/34 | motherTagId:dropped, fatherTagId:dropped |
+| ghana-005 | wrong pigs imported | 13/34 | motherTagId:dropped, fatherTagId:dropped |
 | ghana-007 | wrong pigs imported | 0/13 | weightKg:dropped, motherTagId:dropped |
 | ghana-008 | wrong pigs imported | 0/55 | weightKg:dropped, castrated:dropped |
 | ghana-009 | wrong pigs imported | 3/13 | motherTagId:dropped, notes:dropped |

@@ -85,13 +85,24 @@ export async function importPigs(
   // ("Soft-deleted" = marked removed but the row still exists, so its tag is still taken.)
   const existing = await db.pig.findMany({
     where: { farmId: ctx.farmId }, // ALWAYS filter by the caller's farm: farms must never see each other's data
-    select: { tagId: true, sex: true, id: true, deletedAt: true },
+    select: { tagId: true, name: true, sex: true, id: true, deletedAt: true, dateOfBirth: true },
   });
   // Turn that list into a dict keyed by lower-cased tag (for case-insensitive lookups).
   // Python: `{p.tagId.lower(): ExistingPig(id=p.id, sex=p.sex, deleted=p.deletedAt is not None) for p in existing}`
-  const existingByTag = new Map<string, ExistingPig>(
-    existing.map((p) => [p.tagId.toLowerCase(), { id: p.id, sex: p.sex, deleted: p.deletedAt !== null }]),
-  );
+  // A pig with no tag is known by its name, so a file can name it as a parent, and a new tag
+  // cannot reuse that name (it would make two pigs answer to one label).
+  const existingByTag = new Map<string, ExistingPig>();
+  for (const p of existing) {
+    const key = (p.tagId ?? p.name)?.toLowerCase();
+    if (!key) continue;
+    existingByTag.set(key, {
+      id: p.id,
+      sex: p.sex,
+      deleted: p.deletedAt !== null,
+      dateOfBirth: p.dateOfBirth.toISOString().slice(0, 10),
+      byName: p.tagId === null,
+    });
+  }
 
   // Steps 4 and 5: the two PURE steps.
   const mapped = applyMapping(records, mapping);
@@ -242,16 +253,20 @@ export async function exportPigs(ctx: Ctx) {
   });
   return pigs.map((p) => {
     const e = enrichPig(p, settings);
+    // The real tag (blank when there is none) and the name in its own column. Parents are
+    // written as their tag, or their name when they have no tag, which the import can read back.
+    const parentRef = (x: { tagId: string | null; name: string | null } | null) => x?.tagId ?? x?.name ?? "";
     return {
-      tagId: e.tagId,
+      tagId: p.tagId ?? "",
+      name: p.name ?? "",
       breed: e.breed,
       sex: e.sex,
       dateOfBirth: e.dateOfBirth.slice(0, 10),
       ageDays: e.ageDays,
       weightKg: e.weightKg ?? "",
       lastWeighedAt: e.lastWeighedAt?.slice(0, 10) ?? "",
-      motherTagId: e.mother?.tagId ?? "",
-      fatherTagId: e.father?.tagId ?? "",
+      motherTagId: e.mother ? parentRef(p.mother) : "",
+      fatherTagId: e.father ? parentRef(p.father) : "",
       status: e.status,
       castrated: e.castrated === null ? "" : e.castrated ? "yes" : "no",
       marketReady: e.marketReady ? "yes" : "no",
