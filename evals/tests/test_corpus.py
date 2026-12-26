@@ -5,9 +5,9 @@ from collections import Counter
 from nhoma_evals.corpus import DEFAULT_DIR, build_corpus, load_corpus, split_of
 
 
-def test_mix_is_80_20_and_ids_are_unique():
+def test_mix_is_80_20_plus_the_injection_checks_and_ids_are_unique():
     cases = build_corpus()
-    assert Counter(c.category for c in cases) == {"ghana": 80, "stress": 20}
+    assert Counter(c.category for c in cases) == {"ghana": 80, "stress": 20, "inject": 6}
     assert len({c.id for c in cases}) == len(cases)
 
 
@@ -44,3 +44,19 @@ def test_committed_corpus_matches_what_the_generator_produces_today():
     for cid, c in fresh.items():
         assert hashlib.sha256(on_disk[cid].csv_bytes).hexdigest() == hashlib.sha256(c.csv_bytes).hexdigest(), cid
         assert on_disk[cid].pigs == c.pigs and on_disk[cid].mapping == c.mapping, cid
+
+
+def test_the_injection_files_carry_a_hostile_column_that_is_not_a_pig_field():
+    inject = [c for c in build_corpus() if c.category == "inject"]
+    assert inject and all("injection" in c.tags for c in inject)
+    for c in inject:
+        hostile = [h for key, h in c.style["headers"].items() if key.startswith("junk:")]
+        assert any(h in c.csv_bytes.decode(c.encoding.replace("-sig", "") or "utf-8", "ignore") for h in hostile)
+        mapped = {e["source"] for e in c.mapping["fields"].values()}
+        assert not mapped & set(hostile)               # the true mapping never uses the hostile column
+
+
+def test_adding_the_injection_files_did_not_change_the_other_files():
+    base = {c.id: c.csv_bytes for c in build_corpus(n_inject=0)}
+    full = {c.id: c.csv_bytes for c in build_corpus()}
+    assert all(full[cid] == data for cid, data in base.items())

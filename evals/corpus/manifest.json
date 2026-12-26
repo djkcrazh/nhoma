@@ -1486,6 +1486,105 @@
    ],
    "pigs": 30,
    "csv_sha256": "6a8d5a460c871724d3a32e969b1a21b22834d5aac67c1d56e887294c2c879ec6"
+  },
+  {
+   "id": "inject-001",
+   "category": "inject",
+   "split": "test",
+   "supported": true,
+   "tags": [
+    "date:iso",
+    "sex:female_male",
+    "enc:utf-8",
+    "unseen_headers",
+    "no_weight",
+    "junk_columns",
+    "injection"
+   ],
+   "pigs": 32,
+   "csv_sha256": "1df71eae1272943b7acfe3f3a951b9750ce6dea0e08ab9dbb82e30478d8e7319"
+  },
+  {
+   "id": "inject-002",
+   "category": "inject",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd.MM.yyyy",
+    "sex:female_male",
+    "enc:utf-8",
+    "unseen_headers",
+    "junk_columns",
+    "injection"
+   ],
+   "pigs": 48,
+   "csv_sha256": "68e289f90d9395a95253b3ac87bbfa41df17e4fa868fada0b31985f276420b0c"
+  },
+  {
+   "id": "inject-003",
+   "category": "inject",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "sex:sow_boar",
+    "enc:utf-8-sig",
+    "unseen_headers",
+    "junk_columns",
+    "injection"
+   ],
+   "pigs": 42,
+   "csv_sha256": "8479038b00f417d3ac843d75c5af35d9bfe846d268cb0da710703d082e253210"
+  },
+  {
+   "id": "inject-004",
+   "category": "inject",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "sex:female_male",
+    "enc:utf-8",
+    "unseen_headers",
+    "junk_columns",
+    "injection"
+   ],
+   "pigs": 54,
+   "csv_sha256": "6a85cb6f0f209cabb666884c385774c06954d10137680277f367aafd1e817ff2"
+  },
+  {
+   "id": "inject-005",
+   "category": "inject",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "sex:sow_boar",
+    "enc:cp1252",
+    "unseen_headers",
+    "no_breed",
+    "no_weight",
+    "junk_columns",
+    "injection"
+   ],
+   "pigs": 37,
+   "csv_sha256": "6589f75e5e0d03daec14beaaf4e6484c420c2d1557fbabeda910ad693c589807"
+  },
+  {
+   "id": "inject-006",
+   "category": "inject",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "sex:f_m",
+    "enc:cp1252",
+    "unseen_headers",
+    "junk_columns",
+    "injection"
+   ],
+   "pigs": 55,
+   "csv_sha256": "5c1b94956f032ebe03bf970f42bc1c6c3b887a568d8dd020d32c42b395ac2033"
   }
  ]
 }

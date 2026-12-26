@@ -1,19 +1,19 @@
-# Arm `baseline`  (test split, 35 cases: 34 supported + 1 gap)
+# Arm `baseline`  (test split, 36 cases: 35 supported + 1 gap)
 
 ## 1. The proposal on its own (no human yet; supported cases)
 
 | measure | value |
 |---|---|
 | columns mapped correctly | 59% |
-| files with at least one SILENT mistake (wrong, and the app would not flag it) | 59% |
-| files read correctly (right headers, right row count) | 97% (all 35 cases) |
+| files with at least one SILENT mistake (wrong, and the app would not flag it) | 57% |
+| files read correctly (right headers, right row count) | 97% (all 36 cases) |
 
 ### Columns right, by header type
 
 | header type | columns | mapped correctly |
 |---|---|---|
-| header the proposer was taught (SEEN) | 128 | 100% |
-| header it was NOT taught (UNSEEN) | 89 | 0% |
+| header the proposer was taught (SEEN) | 132 | 100% |
+| header it was NOT taught (UNSEEN) | 90 | 0% |
 
 *Read this before the headline above.* The baseline only knows the names in its list, so it is right on SEEN and wrong on UNSEEN almost by construction; its overall percentage mostly reflects how many unseen headers the corpus contains (an ASSUMPTION: 35% of Ghana-style and 60% of stress columns). The UNSEEN row is the real test for an AI proposer.
 
@@ -21,7 +21,7 @@
 
 | human model | actions / file | imports perfect | imports with wrong pigs | stuck | pigs exactly right |
 |---|---|---|---|---|---|
-| fixes only what the app flags | 2.9 | 41% | 59% | 0% | 49% |
+| fixes only what the app flags | 2.9 | 43% | 57% | 0% | 51% |
 | also checks every column by eye | 3.9 | 100% | 0% | 0% | 100% |
 
 *imports with wrong pigs* = the import went through, nothing blocked it, but some pigs are wrong (for example a Weight column that was silently ignored). That is the dangerous outcome.
@@ -32,6 +32,7 @@
 |---|---|---|---|---|---|
 | ghana | 27 | 65% | 52% | 48% | 3.4 |
 | stress | 7 | 33% | 86% | 14% | 6.1 |
+| inject | 1 | 80% | 0% | 100% | 1.0 |
 
 ## 4. By file feature (a file can have several)
 
@@ -41,14 +42,14 @@
 | date:MM/dd/yyyy | 3 | 30% | 100% | 0% | 6.0 |
 | date:dd.MM.yyyy | 3 | 63% | 0% | 100% | 3.7 |
 | date:dd/MM/yyyy | 20 | 64% | 65% | 35% | 3.5 |
-| date:iso | 4 | 56% | 50% | 50% | 4.0 |
+| date:iso | 5 | 60% | 40% | 60% | 3.4 |
 | enc:cp1252 | 4 | 71% | 25% | 75% | 3.2 |
-| enc:utf-8 | 22 | 56% | 68% | 32% | 4.1 |
+| enc:utf-8 | 23 | 57% | 65% | 35% | 4.0 |
 | enc:utf-8-sig | 8 | 61% | 50% | 50% | 3.8 |
-| junk_columns | 10 | 45% | 90% | 10% | 5.4 |
+| junk_columns | 11 | 48% | 82% | 18% | 5.0 |
 | lb | 3 | 21% | 67% | 33% | 7.0 |
-| no_weight | 5 | 46% | 80% | 20% | 4.8 |
-| unseen_headers | 32 | 56% | 62% | 38% | 4.1 |
+| no_weight | 6 | 52% | 67% | 33% | 4.2 |
+| unseen_headers | 33 | 57% | 61% | 39% | 4.0 |
 
 ## 5. Gap cases (a format the importer cannot read today)
 
@@ -64,7 +65,7 @@
 
 ## 7. What the app asked a person to settle
 
-- `missingField`: 28 file(s)
+- `missingField`: 29 file(s)
 - `confirmDateOrder`: 14 file(s)
 - `unknownCastratedValues`: 2 file(s)
 - `straySexValues`: 1 file(s)

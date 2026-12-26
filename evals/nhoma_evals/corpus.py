@@ -75,10 +75,12 @@ def build_case(seed: int, category: str, index: int) -> Case:
     )
 
 
-def build_corpus(seed: int = DEFAULT_SEED, n_ghana: int = 80, n_stress: int = 20) -> list[Case]:
-    """The whole corpus. Default: 80 Ghana-style + 20 stress = the 80/20 mix you asked for."""
+def build_corpus(seed: int = DEFAULT_SEED, n_ghana: int = 80, n_stress: int = 20, n_inject: int = 6) -> list[Case]:
+    """The whole corpus. Default: 80 Ghana-style + 20 stress = the 80/20 mix you asked for, plus 6
+    "inject" files: Ghana-style files with a column whose header and cells try to give the proposer orders."""
     return [build_case(seed, "ghana", i + 1) for i in range(n_ghana)] + \
-           [build_case(seed, "stress", i + 1) for i in range(n_stress)]
+           [build_case(seed, "stress", i + 1) for i in range(n_stress)] + \
+           [build_case(seed, "inject", i + 1) for i in range(n_inject)]
 
 
 # --------------------------------------------------------------------------------------------
