@@ -377,14 +377,3 @@ All responses `{ data, error, meta }`; errors are typed codes (`DUPLICATE_TAG_ID
 **Phase 4 — Analytics & notifications**: all charts (breed/weight/age distribution, births, population growth, gender ratio, avg weight over time, breeding success rate); notification engine + alert center + dashboard alerts; warnings on table/profile.
 
 **Phase 5 — Polish & hardening**: loading skeletons, empty states, animations, mobile pass (bottom nav, card-view table on phones), accessibility audit, keyboard shortcuts (⌘K search, N = new pig), unit tests for all domain logic + service tests + Playwright happy paths, performance (indexes verified against 10k-pig seed).
-
-Each phase ships fully functional — no placeholders.
-
----
-
-## Open Questions (answerable defaults chosen; flag if you disagree)
-
-1. **Units**: defaulting to **kg** (configurable setting scaffolded).
-2. **Deployment**: designed for Vercel/any Node host + Postgres; local dev uses SQLite.
-3. **Piglet cutoff**: 8 weeks (configurable).
-4. Market-ready sows: breeding stock can be flagged to suppress READY_FOR_MARKET.
