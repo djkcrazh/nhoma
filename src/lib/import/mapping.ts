@@ -52,6 +52,12 @@ export const DATE_FORMATS = [
   "MM/dd/yyyy",
   "dd.MM.yyyy",
   "MM.dd.yyyy",
+  "dd-MM-yyyy",
+  "MM-dd-yyyy",
+  "dd/MM/yy", // two-digit year: 03/04/24 (the Ningo-Prampram weekly report uses this)
+  "MM/dd/yy",
+  "dd-MMM-yy", // month spelled out: 03-Apr-24
+  "d MMM yyyy", // month spelled out: 3 Apr 2024
   "yyyy/MM/dd",
   "yyyy年M月d日",
 ] as const;
@@ -71,6 +77,8 @@ export type NumberFormat = (typeof NUMBER_FORMATS)[number];
 const DATE_ORDER_PAIRS: readonly (readonly [DateFormat, DateFormat])[] = [
   ["dd/MM/yyyy", "MM/dd/yyyy"],
   ["dd.MM.yyyy", "MM.dd.yyyy"],
+  ["dd-MM-yyyy", "MM-dd-yyyy"],
+  ["dd/MM/yy", "MM/dd/yy"],
 ];
 
 /** The same format with day and month swapped, or null when the order is not in doubt (ISO, year-first, CJK). */
@@ -229,41 +237,87 @@ export function needsNumberFormatConfirmation(mapping: ImportMapping, records: R
 // ---------------------------------------------------------------------------
 
 // For each date style: a REGULAR EXPRESSION that matches its shape, and the ORDER of the three
-// captured numbers (d = day, m = month, y = year).
+// captured parts (d = day, m = month, y = year).
 // `/.../` is a regex literal (Python: r"..." with `re`). `(\d{1,2})` captures 1-2 digits.
-// Note the two entries "dd/MM/yyyy" and "MM/dd/yyyy" have the SAME regex but a different order:
+// Note the pairs such as "dd/MM/yyyy" and "MM/dd/yyyy" have the SAME regex but a different order:
 // that is the entire day-vs-month ambiguity in code form.
+// Two optional flags:
+//   monthName: the month part is an English word ("Apr", "April", "Sept") instead of a number.
+//   shortYear: the year has two digits ("24"). We read it as 20yy: every pig on a farm today was
+//              born this century, and a wrong guess (say "98" -> 2098) lands in the future, which
+//              the importer rejects, so a person is told instead of getting a wrong date.
 // `Record<DateFormat, {...}>` = `dict[DateFormat, {...}]`.
-const DATE_SHAPES: Record<DateFormat, { re: RegExp; order: readonly ["y" | "d" | "m", "y" | "d" | "m", "y" | "d" | "m"] }> = {
+type DatePart = "y" | "d" | "m";
+const DATE_SHAPES: Record<
+  DateFormat,
+  { re: RegExp; order: readonly [DatePart, DatePart, DatePart]; monthName?: boolean; shortYear?: boolean }
+> = {
   iso: { re: /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/, order: ["y", "m", "d"] },
   "dd/MM/yyyy": { re: /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, order: ["d", "m", "y"] },
   "MM/dd/yyyy": { re: /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, order: ["m", "d", "y"] },
   "dd.MM.yyyy": { re: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/, order: ["d", "m", "y"] },
   "MM.dd.yyyy": { re: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/, order: ["m", "d", "y"] },
+  "dd-MM-yyyy": { re: /^(\d{1,2})-(\d{1,2})-(\d{4})$/, order: ["d", "m", "y"] },
+  "MM-dd-yyyy": { re: /^(\d{1,2})-(\d{1,2})-(\d{4})$/, order: ["m", "d", "y"] },
+  "dd/MM/yy": { re: /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/, order: ["d", "m", "y"], shortYear: true },
+  "MM/dd/yy": { re: /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/, order: ["m", "d", "y"], shortYear: true },
+  "dd-MMM-yy": { re: /^(\d{1,2})-([A-Za-z]{3,9})\.?-(\d{2})$/, order: ["d", "m", "y"], monthName: true, shortYear: true },
+  "d MMM yyyy": { re: /^(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})$/, order: ["d", "m", "y"], monthName: true },
   "yyyy/MM/dd": { re: /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/, order: ["y", "m", "d"] },
   "yyyy年M月d日": { re: /^(\d{4})年(\d{1,2})月(\d{1,2})日?$/, order: ["y", "m", "d"] },
 };
 
+// English month names -> 1..12. Three-letter forms and full names, plus "sept". Compared in lower case.
+// A Map, not a plain object: `.get()` only sees its own keys, so a word like "constructor" can never
+// pick up a built-in property from Object.prototype.
+// Python: MONTHS = {name: i for i, names in enumerate([("jan", "january"), ...], 1) for name in names}
+const MONTH_NUMBER: ReadonlyMap<string, number> = new Map(
+  [
+    ["jan", "january"],
+    ["feb", "february"],
+    ["mar", "march"],
+    ["apr", "april"],
+    ["may"],
+    ["jun", "june"],
+    ["jul", "july"],
+    ["aug", "august"],
+    ["sep", "sept", "september"],
+    ["oct", "october"],
+    ["nov", "november"],
+    ["dec", "december"],
+  ].flatMap((names, i) => names.map((n) => [n, i + 1] as const)),
+);
+
 /** Returns "yyyy-MM-dd" for a real calendar date in the given format, else null. */
 // parseDate("03/04/2024", "dd/MM/yyyy") -> "2024-04-03"
 // parseDate("03/04/2024", "MM/dd/yyyy") -> "2024-03-04"      (same text, different answer!)
+// parseDate("03/04/24",   "dd/MM/yy")   -> "2024-04-03"      (two-digit year read as 20yy)
+// parseDate("3 Apr 2024", "d MMM yyyy") -> "2024-04-03"
 // parseDate("31/02/2024", "dd/MM/yyyy") -> null              (not a real date)
 //
 // Python version:
 //     m = re.fullmatch(shape.re, raw.strip())
 //     if not m: return None
-//     parts = dict(zip(shape.order, map(int, m.groups())))      # {"d": 3, "m": 4, "y": 2024}
-//     try: datetime.date(parts["y"], parts["m"], parts["d"])    # raises if e.g. Feb 31
-//     except ValueError: return None
-//     return f"{parts['y']:04d}-{parts['m']:02d}-{parts['d']:02d}"
+//     parts = dict(zip(shape.order, m.groups()))                 # {"d": "3", "m": "4", "y": "2024"}
+//     month = MONTHS.get(parts["m"].lower()) if shape.month_name else int(parts["m"])
+//     year = 2000 + int(parts["y"]) if shape.short_year else int(parts["y"])
+//     try: datetime.date(year, month, int(parts["d"]))           # raises if e.g. Feb 31
+//     except (ValueError, TypeError): return None
+//     return f"{year:04d}-{month:02d}-{int(parts['d']):02d}"
 export function parseDate(raw: string, format: DateFormat): string | null {
   const shape = DATE_SHAPES[format];
   const m = raw.trim().match(shape.re); // `.match(regex)` = `re.fullmatch(...)` here; returns null if no match
   if (!m) return null;
   const parts = { y: 0, m: 0, d: 0 };
-  // Put each captured number under its letter. m[1], m[2], m[3] are the 3 regex groups.
-  // `forEach((k, i) => ...)` = `for i, k in enumerate(shape.order)`.
-  shape.order.forEach((k, i) => (parts[k] = Number(m[i + 1])));
+  // Put each captured piece under its letter. m[1], m[2], m[3] are the 3 regex groups.
+  // `for (const [i, k] of xs.entries())` = `for i, k in enumerate(shape.order)`.
+  for (const [i, k] of shape.order.entries()) {
+    const text = m[i + 1];
+    // A spelled-out month is looked up by name; everything else is just a number.
+    const value = k === "m" && shape.monthName ? MONTH_NUMBER.get(text.toLowerCase()) : Number(text);
+    if (value === undefined) return null; // an unknown month word such as "Foo"
+    parts[k] = k === "y" && shape.shortYear ? 2000 + value : value;
+  }
   // JavaScript's Date silently "rolls over" impossible dates (Feb 31 becomes Mar 2), so we build the
   // date and check that year/month/day came back unchanged. That detects impossible dates.
   // (Python's datetime.date raises ValueError instead, so you would use try/except.)

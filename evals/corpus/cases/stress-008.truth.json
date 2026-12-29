@@ -8,12 +8,9 @@
   "enc:utf-8-sig",
   "unseen_headers",
   "no_breed",
-  "junk_columns",
-  "GAP"
+  "junk_columns"
  ],
- "gap_reasons": [
-  "date:dd/MM/yy"
- ],
+ "gap_reasons": [],
  "encoding": "utf-8-sig",
  "style": {
   "date_fmt": "dd/MM/yy",
@@ -83,7 +80,7 @@
     "Boar": "MALE",
     "Hog": "MALE"
    },
-   "dateFormat": "iso",
+   "dateFormat": "dd/MM/yy",
    "dateFormatConfirmed": true,
    "weightUnit": "kg",
    "numberFormat": "en",

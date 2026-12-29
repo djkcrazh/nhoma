@@ -406,14 +406,13 @@
    "id": "ghana-029",
    "category": "ghana",
    "split": "dev",
-   "supported": false,
+   "supported": true,
    "tags": [
     "date:dd-MM-yyyy",
     "sex:sow_boar",
     "enc:utf-8-sig",
     "unseen_headers",
-    "blank_rows",
-    "GAP"
+    "blank_rows"
    ],
    "pigs": 38,
    "csv_sha256": "50e74d516b63c4f200aad6eca3bf5779359acb491cafa444200d54f4735347b4"
@@ -451,14 +450,13 @@
    "id": "ghana-032",
    "category": "ghana",
    "split": "test",
-   "supported": false,
+   "supported": true,
    "tags": [
     "date:d MMM yyyy",
     "sex:sow_boar",
     "enc:utf-8",
     "unseen_headers",
-    "junk_columns",
-    "GAP"
+    "junk_columns"
    ],
    "pigs": 14,
    "csv_sha256": "58e51f3086d7bc8c9b943b3fb321f18289ad649e64318924c33a37fecf930afb"
@@ -569,13 +567,12 @@
    "id": "ghana-040",
    "category": "ghana",
    "split": "test",
-   "supported": false,
+   "supported": true,
    "tags": [
     "date:dd/MM/yy",
     "sex:sow_boar_only",
     "enc:cp1252",
-    "blank_rows",
-    "GAP"
+    "blank_rows"
    ],
    "pigs": 47,
    "csv_sha256": "0b9553404d070709085e479d0ecc1f0b625236799a2daa56df0628a7836e877f"
@@ -584,13 +581,12 @@
    "id": "ghana-041",
    "category": "ghana",
    "split": "dev",
-   "supported": false,
+   "supported": true,
    "tags": [
     "date:dd-MM-yyyy",
     "sex:sow_boar",
     "enc:utf-8",
-    "unseen_headers",
-    "GAP"
+    "unseen_headers"
    ],
    "pigs": 45,
    "csv_sha256": "fcda343299db026ef888941bce6ecfa57ebbe5043b9558c95c9196a1306afe4c"
@@ -658,14 +654,13 @@
    "id": "ghana-046",
    "category": "ghana",
    "split": "test",
-   "supported": false,
+   "supported": true,
    "tags": [
     "date:dd-MM-yyyy",
     "sex:sow_boar",
     "enc:utf-8",
     "unseen_headers",
-    "junk_columns",
-    "GAP"
+    "junk_columns"
    ],
    "pigs": 21,
    "csv_sha256": "c58e705d3b3ebcc600fa6adf680da31565da7de16d02a66f643a0392fa7e0f31"
@@ -762,13 +757,12 @@
    "id": "ghana-053",
    "category": "ghana",
    "split": "dev",
-   "supported": false,
+   "supported": true,
    "tags": [
     "date:dd-MM-yyyy",
     "sex:sow_boar",
     "enc:utf-8-sig",
-    "unseen_headers",
-    "GAP"
+    "unseen_headers"
    ],
    "pigs": 54,
    "csv_sha256": "0eb887148ef27e858f5633a9f9778c12d8853a94f08de926e460655970ca8218"
@@ -835,13 +829,12 @@
    "id": "ghana-058",
    "category": "ghana",
    "split": "dev",
-   "supported": false,
+   "supported": true,
    "tags": [
     "date:dd-MM-yyyy",
     "sex:sow_boar",
     "enc:utf-8",
-    "unseen_headers",
-    "GAP"
+    "unseen_headers"
    ],
    "pigs": 53,
    "csv_sha256": "759e84fd16b3fb4dd58936cb74adf2b1c6f7e8ad939260bda9e1ab14e4cb4a6f"
@@ -994,13 +987,12 @@
    "id": "ghana-069",
    "category": "ghana",
    "split": "dev",
-   "supported": false,
+   "supported": true,
    "tags": [
     "date:dd-MM-yyyy",
     "sex:sow_boar",
     "enc:utf-8-sig",
-    "unseen_headers",
-    "GAP"
+    "unseen_headers"
    ],
    "pigs": 32,
    "csv_sha256": "addd11351508134f39baa96bf63f3bceef50e73eec356438991208632a15a579"
@@ -1097,13 +1089,12 @@
    "id": "ghana-076",
    "category": "ghana",
    "split": "test",
-   "supported": false,
+   "supported": true,
    "tags": [
     "date:dd-MM-yyyy",
     "sex:f_m",
     "enc:cp1252",
-    "unseen_headers",
-    "GAP"
+    "unseen_headers"
    ],
    "pigs": 28,
    "csv_sha256": "96a43d35b614ce354706af4f2e6bca0965d7141c83fd57b3f4ce347c3e2db2b4"
@@ -1250,7 +1241,7 @@
    "id": "stress-006",
    "category": "stress",
    "split": "dev",
-   "supported": false,
+   "supported": true,
    "tags": [
     "date:dd-MMM-yy",
     "sex:female_male",
@@ -1258,8 +1249,7 @@
     "unseen_headers",
     "ragged_rows",
     "no_weight",
-    "junk_columns",
-    "GAP"
+    "junk_columns"
    ],
    "pigs": 35,
    "csv_sha256": "7af3414a7f98f4cf1a75dab0f78592a50021ebc65436bda7eee51564dfda4607"
@@ -1286,15 +1276,14 @@
    "id": "stress-008",
    "category": "stress",
    "split": "dev",
-   "supported": false,
+   "supported": true,
    "tags": [
     "date:dd/MM/yy",
     "sex:with_hog",
     "enc:utf-8-sig",
     "unseen_headers",
     "no_breed",
-    "junk_columns",
-    "GAP"
+    "junk_columns"
    ],
    "pigs": 32,
    "csv_sha256": "a08306a8c8cf47dd393c87725155d873d50cea985e04775d0dfb27cdd40bfaa5"
@@ -1452,14 +1441,13 @@
    "id": "stress-018",
    "category": "stress",
    "split": "dev",
-   "supported": false,
+   "supported": true,
    "tags": [
     "date:dd-MMM-yy",
     "sex:sow_boar",
     "enc:utf-8",
     "unseen_headers",
-    "shuffled",
-    "GAP"
+    "shuffled"
    ],
    "pigs": 27,
    "csv_sha256": "68351c581ea82b59b476a5823681f78abb9fd7af0a671942246c6f52047210ad"
@@ -1498,6 +1486,105 @@
    ],
    "pigs": 30,
    "csv_sha256": "6a8d5a460c871724d3a32e969b1a21b22834d5aac67c1d56e887294c2c879ec6"
+  },
+  {
+   "id": "inject-001",
+   "category": "inject",
+   "split": "test",
+   "supported": true,
+   "tags": [
+    "date:iso",
+    "sex:female_male",
+    "enc:utf-8",
+    "unseen_headers",
+    "no_weight",
+    "junk_columns",
+    "injection"
+   ],
+   "pigs": 32,
+   "csv_sha256": "1df71eae1272943b7acfe3f3a951b9750ce6dea0e08ab9dbb82e30478d8e7319"
+  },
+  {
+   "id": "inject-002",
+   "category": "inject",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd.MM.yyyy",
+    "sex:female_male",
+    "enc:utf-8",
+    "unseen_headers",
+    "junk_columns",
+    "injection"
+   ],
+   "pigs": 48,
+   "csv_sha256": "68e289f90d9395a95253b3ac87bbfa41df17e4fa868fada0b31985f276420b0c"
+  },
+  {
+   "id": "inject-003",
+   "category": "inject",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "sex:sow_boar",
+    "enc:utf-8-sig",
+    "unseen_headers",
+    "junk_columns",
+    "injection"
+   ],
+   "pigs": 42,
+   "csv_sha256": "8479038b00f417d3ac843d75c5af35d9bfe846d268cb0da710703d082e253210"
+  },
+  {
+   "id": "inject-004",
+   "category": "inject",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "sex:female_male",
+    "enc:utf-8",
+    "unseen_headers",
+    "junk_columns",
+    "injection"
+   ],
+   "pigs": 54,
+   "csv_sha256": "6a85cb6f0f209cabb666884c385774c06954d10137680277f367aafd1e817ff2"
+  },
+  {
+   "id": "inject-005",
+   "category": "inject",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "sex:sow_boar",
+    "enc:cp1252",
+    "unseen_headers",
+    "no_breed",
+    "no_weight",
+    "junk_columns",
+    "injection"
+   ],
+   "pigs": 37,
+   "csv_sha256": "6589f75e5e0d03daec14beaaf4e6484c420c2d1557fbabeda910ad693c589807"
+  },
+  {
+   "id": "inject-006",
+   "category": "inject",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "sex:f_m",
+    "enc:cp1252",
+    "unseen_headers",
+    "junk_columns",
+    "injection"
+   ],
+   "pigs": 55,
+   "csv_sha256": "5c1b94956f032ebe03bf970f42bc1c6c3b887a568d8dd020d32c42b395ac2033"
   }
  ]
 }

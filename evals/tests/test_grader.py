@@ -140,7 +140,8 @@ def test_the_flagged_human_fixes_only_flagged_items_and_the_diligent_one_also_fi
 
 
 def test_a_human_cannot_fix_a_date_style_the_importer_has_no_name_for(cases):
-    case = next(c for c in cases if any(r.startswith("date:") for r in c.gap_reasons))
+    # No file in the corpus has a date gap any more, so make one: pretend the first file's date style is unreadable.
+    case = replace(cases[0], gap_reasons=["date:made-up style"])
     proposal = copy.deepcopy(case.mapping)
     fixed, n = human_fix(proposal, [{"kind": "unreadableDates", "count": 5, "example": "x"}], case)
     assert n == 0 and fixed == proposal

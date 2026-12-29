@@ -6,12 +6,9 @@
   "date:dd/MM/yy",
   "sex:sow_boar_only",
   "enc:cp1252",
-  "blank_rows",
-  "GAP"
+  "blank_rows"
  ],
- "gap_reasons": [
-  "date:dd/MM/yy"
- ],
+ "gap_reasons": [],
  "encoding": "cp1252",
  "style": {
   "date_fmt": "dd/MM/yy",
@@ -76,7 +73,7 @@
     "Sow": "FEMALE",
     "Boar": "MALE"
    },
-   "dateFormat": "iso",
+   "dateFormat": "dd/MM/yy",
    "dateFormatConfirmed": true,
    "weightUnit": "kg",
    "numberFormat": "en",

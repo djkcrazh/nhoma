@@ -6,6 +6,8 @@ Run these from the `evals/` folder with the project's virtual environment:
     .venv/bin/python -m nhoma_evals.run eval --arm oracle          # sanity: must be 100%
     .venv/bin/python -m nhoma_evals.run eval --arm baseline        # ARM A: the app's rule-based guesser
     .venv/bin/python -m nhoma_evals.run eval --arm baseline --split test --save
+    .venv/bin/python -m nhoma_evals.run eval --arm qwen --split dev --save      # needs Ollama running with qwen3.5:4b
+    .venv/bin/python -m nhoma_evals.run eval --arm hybrid --split dev --save    # reuses the cached qwen answers
 """
 from __future__ import annotations
 
@@ -51,9 +53,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.split != "all":
         cases = [c for c in cases if c.split == args.split]
 
-    arm = ARMS[args.arm]()
+    arm = ARMS[args.arm]()          # a class or a small function that builds the arm
     by_mode = evaluate_arm(cases, arm)                 # {"flagged": [...], "diligent": [...]}
-    report = format_report(arm.name, by_mode, args.split)
+    report = format_report(arm.name, by_mode, args.split, getattr(arm, "stats", None))
     print()
     print(report)
 
