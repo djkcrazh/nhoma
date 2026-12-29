@@ -16,6 +16,13 @@
 //   An AI never gets to run code: it can only produce this JSON, and the JSON is
 //   checked by the strict schema below. That is the safety idea of the whole design.
 //
+// CLASS COLUMNS (added later; see classes.ts)
+//   A file may also carry a column of what the farm CALLS a pig: boar/sow/gilt/barrow or
+//   piglet/weaner/grower/finisher. Three optional fields (`ageClassification`, `genderClassification`,
+//   `classification`) and an optional word table (`transforms.classValues`) describe them. They are not
+//   stored on a pig; `applyMapping` uses a sex class to fill in sex/castrated and `readClasses` below
+//   reports contradictions.
+//
 // WHAT AN EVALUATION CARES ABOUT
 //   * `importMappingSchema`  : the exact shape a proposed mapping must have.
 //   * `applyMapping`         : given records + mapping -> standard rows + issues.
@@ -27,7 +34,10 @@
 // `import { a, b } from "x"` = Python's `from x import a, b`.
 // "zod" is a validation library. Python equivalent: `pydantic`.
 import { z } from "zod";
-import { IMPORT_COLUMNS, type ImportColumn } from "./columns";
+import { CLASSIFICATION_COLUMNS, IMPORT_COLUMNS, type ClassificationColumn, type ImportColumn } from "./columns";
+// The eight class names, and how a class word is read (see classes.ts). classes.ts must not import this
+// file back at runtime (it only uses `import type`), otherwise the two would load each other in a circle.
+import { ALL_CLASSES, SEX_CLASS_IMPLIES, isAgeClass, isSexClass, resolveClass, type AgeClass, type CanonicalClass, type SexClass } from "./classes";
 // `import type { ... }` means "I only need this for type checking; don't load it at runtime".
 // (Python: `if TYPE_CHECKING: from .validate import ImportRow`.)
 import type { ImportRow } from "./validate";
@@ -140,6 +150,12 @@ export const importMappingSchema = z.strictObject({
     fatherTagId: fieldSchema.optional(),
     castrated: fieldSchema.optional(),
     notes: fieldSchema.optional(),
+    // CLASSIFICATION COLUMNS (optional; see classes.ts). They are NOT stored on a pig: a sex class can
+    // fill in sex/castrated when the file has no such column, and an age class is only checked against
+    // the birth date. An old mapping without them stays valid.
+    ageClassification: fieldSchema.optional(), // a column of piglet / weaner / grower / finisher
+    genderClassification: fieldSchema.optional(), // a column of boar / sow / gilt / barrow
+    classification: fieldSchema.optional(), // one column holding either kind, one class per row
   }),
   // How to translate the VALUES in those columns.
   transforms: z.strictObject({
@@ -167,6 +183,12 @@ export const importMappingSchema = z.strictObject({
     numberFormatConfirmed: z.boolean(),
     /** Farm vocabulary for castrated beyond yes/no/true/false/1/0/y/n ("oui" -> true, "non" -> false). */
     castratedValues: boundedRecord(z.boolean()),
+    /**
+     * This farm's own words for the classes, keys compared ignoring case ("Sucker" -> "piglet",
+     * "Porker" -> "finisher"). The built-in words (Boar, Sows, Piglets ...) need no entry. Optional, so a
+     * mapping written before classes existed is still valid; absent means "no extra words".
+     */
+    classValues: boundedRecord(z.enum(ALL_CLASSES)).optional(),
   }),
 });
 
@@ -475,6 +497,128 @@ export function castratedResolver(mapping: ImportMapping): (raw: string) => bool
 }
 
 // ---------------------------------------------------------------------------
+// 5b. CLASSIFICATION COLUMNS: reading what a row's class cells say
+// ---------------------------------------------------------------------------
+// The three class columns (ageClassification, genderClassification, classification) hold words such as
+// "Boar", "Sows", "Weaner" or a farm's own "Sucker". This section turns one row's class cells into facts
+// (which classes, what they imply for sex/castrated, which words nobody understands, which cells
+// contradict the sex or castrated columns). applyMapping AND the checks in suggest.ts both call
+// readClasses, so what is checked is exactly what is imported (the same rule as effectiveCell above).
+
+/** What one row's class cells say. Python: a dataclass with these fields. */
+export interface ClassReading {
+  /** How many class cells were filled in (blank cells are ignored). */
+  cells: number;
+  ageClasses: AgeClass[];
+  /** The words the file used for `ageClasses`, same order ("Sucker" for a piglet). For messages. */
+  ageWords: string[];
+  sexClasses: SexClass[];
+  /** Filled cells that mean nothing HERE: not a known word, or a word of the wrong family for its column. */
+  unknownWords: string[];
+  /** The sex the sex classes imply, when they all agree. */
+  impliedSex?: "MALE" | "FEMALE";
+  /** The castrated value the sex classes imply: boar = false, barrow = true; sow/gilt say nothing. */
+  impliedCastrated?: boolean;
+  /** Places where the class cells contradict the sex or castrated cell, or each other. A person must settle these. */
+  conflicts: MappingIssue[];
+}
+
+// Which family of class each column may hold. "classification" accepts both.
+// `Record<ClassificationColumn, fn>` = `dict[str, Callable[[str], bool]]`.
+const FAMILY_OK: Record<ClassificationColumn, (c: CanonicalClass) => boolean> = {
+  ageClassification: isAgeClass,
+  genderClassification: isSexClass,
+  classification: () => true,
+};
+
+/**
+ * Reads the class cells of one record.
+ *   sexRaw / sex      the sex cell as written, and after translation through `sexValues` ("" when blank)
+ *   castratedMeaning  what the castrated cell means (true/false), or undefined when blank or not understood
+ *
+ * Python sketch:
+ *     for field in ("ageClassification", "genderClassification", "classification"):
+ *         word = cell(rec, field)
+ *         if not word: continue
+ *         cls = resolve_class(word, mapping)                 # built-in words first, then the file's table
+ *         if cls is None or not FAMILY_OK[field](cls): unknown.append(word)
+ *         else: (age_classes if is_age(cls) else sex_classes).append(cls)
+ *     implied = {SEX_CLASS_IMPLIES[c]["sex"] for c in sex_classes}      # {"MALE"} / {"FEMALE"} / both = conflict
+ */
+export function readClasses(
+  rec: Record<string, unknown>,
+  mapping: ImportMapping,
+  sexRaw: string,
+  sex: string,
+  castratedMeaning: boolean | undefined,
+): ClassReading {
+  const reading: ClassReading = { cells: 0, ageClasses: [], ageWords: [], sexClasses: [], unknownWords: [], conflicts: [] };
+  const wordOf = new Map<CanonicalClass, string>(); // the file's own spelling of each class, for messages
+  for (const field of CLASSIFICATION_COLUMNS) {
+    const word = effectiveCell(rec, mapping.fields[field]);
+    if (!word) continue;
+    reading.cells++;
+    const cls = resolveClass(word, mapping);
+    if (cls === undefined || !FAMILY_OK[field](cls)) {
+      reading.unknownWords.push(word);
+      continue;
+    }
+    if (!wordOf.has(cls)) wordOf.set(cls, word);
+    if (isAgeClass(cls)) {
+      reading.ageClasses.push(cls);
+      reading.ageWords.push(word);
+    } else reading.sexClasses.push(cls as SexClass);
+  }
+
+  // What the sex classes imply. Two classes that imply different things contradict EACH OTHER.
+  const implied = reading.sexClasses.map((c) => SEX_CLASS_IMPLIES[c]);
+  const sexes = new Set(implied.map((i) => i.sex));
+  const castrations = new Set(implied.flatMap((i) => (i.castrated === undefined ? [] : [i.castrated])));
+  const wordsText = [...new Set(reading.sexClasses)].map((c) => `"${wordOf.get(c)}"`).join(" and ");
+  if (sexes.size > 1) {
+    reading.conflicts.push({ field: "sex", message: `the class columns disagree: ${wordsText} cannot describe the same pig` });
+  } else if (sexes.size === 1) {
+    reading.impliedSex = [...sexes][0];
+    if (castrations.size > 1) {
+      reading.conflicts.push({ field: "castrated", message: `the class columns disagree: ${wordsText} cannot describe the same pig` });
+    } else if (castrations.size === 1) {
+      reading.impliedCastrated = [...castrations][0];
+    }
+  }
+
+  // ... and a class that contradicts the sex or castrated cell of the SAME row.
+  const fileSex = sex.trim().toUpperCase();
+  const fileSexIs = fileSex === "MALE" || fileSex === "M" ? "MALE" : fileSex === "FEMALE" || fileSex === "F" ? "FEMALE" : undefined;
+  if (reading.impliedSex && fileSexIs && fileSexIs !== reading.impliedSex) {
+    reading.conflicts.push({ field: "sex", message: `the sex "${sexRaw}" contradicts the class ${wordsText} in the same row` });
+  }
+  if (reading.impliedCastrated !== undefined && castratedMeaning !== undefined && castratedMeaning !== reading.impliedCastrated) {
+    reading.conflicts.push({
+      field: "castrated",
+      message: `the castrated column says ${castratedMeaning ? "castrated" : "not castrated"}, but the class ${wordsText} means ${reading.impliedCastrated ? "castrated" : "not castrated"}`,
+    });
+  }
+  return reading;
+}
+
+/**
+ * readClasses for a record, reading the sex and castrated cells exactly the way applyMapping does, so a
+ * check outside applyMapping (suggest.ts) sees the same facts. Python: a thin wrapper that fetches the cells.
+ */
+export function classesOfRecord(
+  rec: Record<string, unknown>,
+  mapping: ImportMapping,
+  toSex: (raw: string) => string,
+  toCastrated: (raw: string) => boolean | undefined,
+): ClassReading {
+  const sexRaw = effectiveCell(rec, mapping.fields.sex);
+  const sex = toSex(sexRaw);
+  const castratedRaw = effectiveCell(rec, mapping.fields.castrated);
+  const meaning = castratedRaw && !isFemale(sex) ? toCastrated(castratedRaw) : undefined;
+  return readClasses(rec, mapping, sexRaw, sex, meaning);
+}
+
+// ---------------------------------------------------------------------------
 // 6. applyMapping: the main translation function
 // ---------------------------------------------------------------------------
 
@@ -546,17 +690,30 @@ export function applyMapping(records: Record<string, unknown>[], mapping: Import
     }
 
     // ---- sex: translate the farm's word ("Sow" -> "FEMALE"); unknown words pass through
-    const sex = toSex(cell("sex"));
+    const sexRaw = cell("sex");
+    let sex = toSex(sexRaw);
 
     // ---- castrated: only meaningful for males
     // Castrated only matters for males; sows are routinely marked "n/a" or "-" and must not fail for it.
     let castrated = "";
     const castratedRaw = cell("castrated");
+    let castratedMeaning: boolean | undefined;
     if (castratedRaw && !isFemale(sex)) {
-      const meaning = toCastrated(castratedRaw);
+      castratedMeaning = toCastrated(castratedRaw);
       // `=== undefined` = "the resolver had no answer" (Python: `is None`)
-      if (meaning === undefined) rowIssues.push({ field: "castrated", message: `"${castratedRaw}" is not yes or no` });
-      else castrated = meaning ? "yes" : "no";
+      if (castratedMeaning === undefined) rowIssues.push({ field: "castrated", message: `"${castratedRaw}" is not yes or no` });
+      else castrated = castratedMeaning ? "yes" : "no";
+    }
+
+    // ---- class columns: a sex class ("Boar", "Sows") can fill in what the file does not say, but it can
+    // never overrule what the file DOES say. A contradiction becomes a problem on this row (so the pig is
+    // not imported until a person fixes the file); it is never settled by quietly picking one side.
+    // Age classes are not stored on a pig; they are only compared with the birth date (see suggest.ts).
+    const classes = readClasses(rec, mapping, sexRaw, sex, castratedMeaning);
+    rowIssues.push(...classes.conflicts);
+    if (!sex && classes.impliedSex) sex = classes.impliedSex; // no sex cell (or no sex column): derive it
+    if (!castratedRaw && classes.impliedCastrated !== undefined && ["MALE", "M"].includes(sex.trim().toUpperCase())) {
+      castrated = classes.impliedCastrated ? "yes" : "no"; // boar = not castrated, barrow = castrated
     }
 
     // Assemble Nhoma's standard row. A bare `sex,` here is shorthand for `sex: sex,`
