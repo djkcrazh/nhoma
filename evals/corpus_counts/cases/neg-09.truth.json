@@ -1,0 +1,12 @@
+{
+ "id": "neg-09",
+ "tier": "negative",
+ "route": "unsure",
+ "note": "an empty shell: a title and headers, no rows. Why unsure: nothing to read.",
+ "tags": [
+  "hard_negative"
+ ],
+ "encoding": "utf-8-sig",
+ "delimiter": ",",
+ "split": "dev"
+}

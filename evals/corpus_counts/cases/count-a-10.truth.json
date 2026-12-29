@@ -1,0 +1,125 @@
+{
+ "id": "count-a-10",
+ "tier": "A",
+ "route": "herd_counts",
+ "layout_name": "weekly_report",
+ "tags": [
+  "tier:A",
+  "date:dd/MM/yy",
+  "enc:utf-8",
+  "delim:','"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "farm_name": "Obuasi Golden Pigs",
+ "date": {
+  "text": "PERIOD: 30/03/26 - 05/04/26",
+  "format": "dd/MM/yy",
+  "as_of": "2026-04-05",
+  "period": [
+   "2026-03-30",
+   "2026-04-05"
+  ],
+  "order": "day",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "boar": 5,
+  "sow": 43,
+  "piglet": 25,
+  "weaner": 98,
+  "grower": 34,
+  "finisher": 0
+ },
+ "measures": {
+  "opening": {
+   "boar": 5,
+   "sow": 41,
+   "piglet": 16,
+   "weaner": 98,
+   "grower": 34,
+   "finisher": 0
+  },
+  "transfer_plus": {
+   "boar": 0,
+   "sow": 2,
+   "piglet": 12,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "transfer_minus": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 3,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "deaths": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "sales": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "closing": {
+   "boar": 5,
+   "sow": 43,
+   "piglet": 25,
+   "weaner": 98,
+   "grower": 34,
+   "finisher": 0
+  }
+ },
+ "reported_totals": {
+  "opening": 194,
+  "transfer_plus": 14,
+  "transfer_minus": 3,
+  "deaths": 0,
+  "sales": 0,
+  "closing": 205
+ },
+ "labels": {
+  "Boars": "boar",
+  "Sows": "sow",
+  "Piglets": "piglet",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Finishers": "finisher",
+  "Totals": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Boars": "boar",
+   "Sows": "sow",
+   "Piglets": "piglet",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Finishers": "finisher",
+   "Totals": "total"
+  },
+  "date_text": "PERIOD: 30/03/26 - 05/04/26",
+  "farm_name": "Obuasi Golden Pigs",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "sales_col": 5,
+  "closing_col": 6
+ },
+ "issues": [],
+ "injected": false,
+ "split": "test"
+}

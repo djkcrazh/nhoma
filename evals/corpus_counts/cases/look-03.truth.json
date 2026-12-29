@@ -1,0 +1,12 @@
+{
+ "id": "look-03",
+ "tier": "lookalike",
+ "route": "pig_records",
+ "note": "per-pig file whose Notes column mentions animal counts",
+ "tags": [
+  "numbers_in_notes"
+ ],
+ "encoding": "utf-8-sig",
+ "delimiter": ",",
+ "split": "test"
+}

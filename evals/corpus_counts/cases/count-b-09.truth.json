@@ -1,0 +1,106 @@
+{
+ "id": "count-b-09",
+ "tier": "B",
+ "route": "herd_counts",
+ "layout_name": "rows_variant",
+ "tags": [
+  "tier:B",
+  "date:d MMM yyyy",
+  "enc:utf-8-sig",
+  "delim:','",
+  "zero:blank",
+  "notes_col"
+ ],
+ "encoding": "utf-8-sig",
+ "delimiter": ",",
+ "farm_name": "Koforidua Hilltop Farm",
+ "date": {
+  "text": "Date: 26 October 2025",
+  "format": "d MMM yyyy",
+  "as_of": "2025-10-26",
+  "period": null,
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "sow": 13,
+  "gilt": 4,
+  "barrow": 6,
+  "weaner": 50,
+  "grower": 57
+ },
+ "measures": {
+  "opening": {
+   "sow": 18,
+   "gilt": 4,
+   "barrow": 3,
+   "weaner": 50,
+   "grower": 60
+  },
+  "transfer_plus": {
+   "sow": 0,
+   "gilt": 0,
+   "barrow": 3,
+   "weaner": 0,
+   "grower": 0
+  },
+  "transfer_minus": {
+   "sow": 4,
+   "gilt": 0,
+   "barrow": 0,
+   "weaner": 0,
+   "grower": 0
+  },
+  "deaths": {
+   "sow": 1,
+   "gilt": 0,
+   "barrow": 0,
+   "weaner": 0,
+   "grower": 3
+  },
+  "closing": {
+   "sow": 13,
+   "gilt": 4,
+   "barrow": 6,
+   "weaner": 50,
+   "grower": 57
+  }
+ },
+ "reported_totals": {
+  "opening": 135,
+  "transfer_plus": 3,
+  "transfer_minus": 4,
+  "deaths": 4,
+  "closing": 130
+ },
+ "labels": {
+  "Sow (breeding)": "sow",
+  "Gilts": "gilt",
+  "Barrows": "barrow",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Total": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Sow (breeding)": "sow",
+   "Gilts": "gilt",
+   "Barrows": "barrow",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Total": "total"
+  },
+  "date_text": "Date: 26 October 2025",
+  "farm_name": "Koforidua Hilltop Farm",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "closing_col": 5
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}

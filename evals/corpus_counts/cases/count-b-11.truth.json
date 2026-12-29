@@ -1,0 +1,114 @@
+{
+ "id": "count-b-11",
+ "tier": "B",
+ "route": "herd_counts",
+ "layout_name": "rows_variant",
+ "tags": [
+  "tier:B",
+  "date:d MMM yyyy",
+  "enc:utf-8",
+  "delim:';'",
+  "zero:0",
+  "notes_col"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ";",
+ "farm_name": "Kwahu Hills Piggery",
+ "date": {
+  "text": "STOCK AS AT 8 Mar 2026",
+  "format": "d MMM yyyy",
+  "as_of": "2026-03-08",
+  "period": null,
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "sow": 44,
+  "gilt": 6,
+  "barrow": 1,
+  "piglet": 91,
+  "weaner": 47,
+  "finisher": 40
+ },
+ "measures": {
+  "opening": {
+   "sow": 45,
+   "gilt": 9,
+   "barrow": 2,
+   "piglet": 94,
+   "weaner": 48,
+   "finisher": 42
+  },
+  "transfer_minus": {
+   "sow": 0,
+   "gilt": 0,
+   "barrow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "finisher": 0
+  },
+  "deaths": {
+   "sow": 1,
+   "gilt": 3,
+   "barrow": 1,
+   "piglet": 3,
+   "weaner": 1,
+   "finisher": 2
+  },
+  "sales": {
+   "sow": 0,
+   "gilt": 0,
+   "barrow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "finisher": 0
+  },
+  "closing": {
+   "sow": 44,
+   "gilt": 6,
+   "barrow": 1,
+   "piglet": 91,
+   "weaner": 47,
+   "finisher": 40
+  }
+ },
+ "reported_totals": {
+  "opening": 240,
+  "transfer_minus": 0,
+  "deaths": 11,
+  "sales": 0,
+  "closing": 229
+ },
+ "labels": {
+  "Sows (in-pig)": "sow",
+  "Maiden gilts": "gilt",
+  "Barrows": "barrow",
+  "Suckers": "piglet",
+  "Weaners (post-weaning)": "weaner",
+  "Porkers": "finisher",
+  "Total pigs": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Sows (in-pig)": "sow",
+   "Maiden gilts": "gilt",
+   "Barrows": "barrow",
+   "Suckers": "piglet",
+   "Weaners (post-weaning)": "weaner",
+   "Porkers": "finisher",
+   "Total pigs": "total"
+  },
+  "date_text": "STOCK AS AT 8 Mar 2026",
+  "farm_name": "Kwahu Hills Piggery",
+  "opening_col": 1,
+  "minus_col": 2,
+  "deaths_col": 3,
+  "sales_col": 4,
+  "closing_col": 5
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}

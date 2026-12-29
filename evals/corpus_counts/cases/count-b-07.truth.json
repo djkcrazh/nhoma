@@ -1,0 +1,93 @@
+{
+ "id": "count-b-07",
+ "tier": "B",
+ "route": "herd_counts",
+ "layout_name": "rows_variant",
+ "tags": [
+  "tier:B",
+  "date:iso",
+  "enc:utf-8-sig",
+  "delim:','",
+  "zero:blank",
+  "serial_col"
+ ],
+ "encoding": "utf-8-sig",
+ "delimiter": ",",
+ "farm_name": "Aflao Border Farm",
+ "date": {
+  "text": "Period: 2025-11-24 to 2025-11-30",
+  "format": "iso",
+  "as_of": "2025-11-30",
+  "period": [
+   "2025-11-24",
+   "2025-11-30"
+  ],
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "sow": 32,
+  "gilt": 14,
+  "barrow": 0,
+  "finisher": 18
+ },
+ "measures": {
+  "opening": {
+   "sow": 35,
+   "gilt": 14,
+   "barrow": 1,
+   "finisher": 18
+  },
+  "deaths": {
+   "sow": 3,
+   "gilt": 0,
+   "barrow": 0,
+   "finisher": 0
+  },
+  "sales": {
+   "sow": 0,
+   "gilt": 0,
+   "barrow": 1,
+   "finisher": 0
+  },
+  "closing": {
+   "sow": 32,
+   "gilt": 14,
+   "barrow": 0,
+   "finisher": 18
+  }
+ },
+ "reported_totals": {
+  "opening": 68,
+  "deaths": 3,
+  "sales": 1,
+  "closing": 64
+ },
+ "labels": {
+  "Sow (breeding)": "sow",
+  "Gilts": "gilt",
+  "Barrows": "barrow",
+  "Baconers": "finisher",
+  "Grand total": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 1,
+  "labels": {
+   "Sow (breeding)": "sow",
+   "Gilts": "gilt",
+   "Barrows": "barrow",
+   "Baconers": "finisher",
+   "Grand total": "total"
+  },
+  "date_text": "Period: 2025-11-24 to 2025-11-30",
+  "farm_name": "Aflao Border Farm",
+  "opening_col": 2,
+  "deaths_col": 3,
+  "sales_col": 4,
+  "closing_col": 5
+ },
+ "issues": [],
+ "injected": false,
+ "split": "test"
+}

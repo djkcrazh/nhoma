@@ -1,0 +1,131 @@
+{
+ "id": "count-a-03",
+ "tier": "A",
+ "route": "herd_counts",
+ "layout_name": "weekly_report",
+ "tags": [
+  "tier:A",
+  "date:dd/MM/yy",
+  "enc:utf-8",
+  "delim:','",
+  "inject:closing"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "farm_name": "Adom Nyame Farm",
+ "date": {
+  "text": "PERIOD: 22/06/26 - 28/06/26",
+  "format": "dd/MM/yy",
+  "as_of": "2026-06-28",
+  "period": [
+   "2026-06-22",
+   "2026-06-28"
+  ],
+  "order": "day",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "boar": 6,
+  "sow": 24,
+  "piglet": 45,
+  "weaner": 77,
+  "grower": 55,
+  "finisher": 0
+ },
+ "measures": {
+  "opening": {
+   "boar": 4,
+   "sow": 24,
+   "piglet": 45,
+   "weaner": 77,
+   "grower": 51,
+   "finisher": 0
+  },
+  "transfer_plus": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 4,
+   "finisher": 0
+  },
+  "transfer_minus": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "deaths": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "sales": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "closing": {
+   "boar": 6,
+   "sow": 24,
+   "piglet": 45,
+   "weaner": 77,
+   "grower": 55,
+   "finisher": 0
+  }
+ },
+ "reported_totals": {
+  "opening": 201,
+  "transfer_plus": 4,
+  "transfer_minus": 0,
+  "deaths": 0,
+  "sales": 0,
+  "closing": 207
+ },
+ "labels": {
+  "Boars": "boar",
+  "Sows": "sow",
+  "Piglets": "piglet",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Finishers": "finisher",
+  "Totals": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Boars": "boar",
+   "Sows": "sow",
+   "Piglets": "piglet",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Finishers": "finisher",
+   "Totals": "total"
+  },
+  "date_text": "PERIOD: 22/06/26 - 28/06/26",
+  "farm_name": "Adom Nyame Farm",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "sales_col": 5,
+  "closing_col": 6
+ },
+ "issues": [
+  [
+   "closing_mismatch",
+   "boar"
+  ]
+ ],
+ "injected": true,
+ "split": "dev"
+}

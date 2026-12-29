@@ -1,0 +1,106 @@
+{
+ "id": "count-b-03",
+ "tier": "B",
+ "route": "herd_counts",
+ "layout_name": "rows_variant",
+ "tags": [
+  "tier:B",
+  "date:dd/MM/yyyy",
+  "enc:utf-8-sig",
+  "delim:','",
+  "zero:0",
+  "serial_col"
+ ],
+ "encoding": "utf-8-sig",
+ "delimiter": ",",
+ "farm_name": "Winneba Bay Pigs",
+ "date": {
+  "text": "Date: 29/03/2026",
+  "format": "dd/MM/yyyy",
+  "as_of": "2026-03-29",
+  "period": null,
+  "order": "day",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "boar": 3,
+  "sow": 42,
+  "gilt": 10,
+  "piglet": 67,
+  "grower": 17
+ },
+ "measures": {
+  "opening": {
+   "boar": 3,
+   "sow": 42,
+   "gilt": 8,
+   "piglet": 52,
+   "grower": 20
+  },
+  "transfer_plus": {
+   "boar": 0,
+   "sow": 0,
+   "gilt": 3,
+   "piglet": 15,
+   "grower": 1
+  },
+  "transfer_minus": {
+   "boar": 0,
+   "sow": 0,
+   "gilt": 1,
+   "piglet": 0,
+   "grower": 4
+  },
+  "sales": {
+   "boar": 0,
+   "sow": 0,
+   "gilt": 0,
+   "piglet": 0,
+   "grower": 0
+  },
+  "closing": {
+   "boar": 3,
+   "sow": 42,
+   "gilt": 10,
+   "piglet": 67,
+   "grower": 17
+  }
+ },
+ "reported_totals": {
+  "opening": 125,
+  "transfer_plus": 19,
+  "transfer_minus": 5,
+  "sales": 0,
+  "closing": 139
+ },
+ "labels": {
+  "Boar": "boar",
+  "Sows": "sow",
+  "Gilts": "gilt",
+  "Suckling piglets": "piglet",
+  "Growing pigs": "grower",
+  "TOTAL PIGS ON FARM": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 1,
+  "labels": {
+   "Boar": "boar",
+   "Sows": "sow",
+   "Gilts": "gilt",
+   "Suckling piglets": "piglet",
+   "Growing pigs": "grower",
+   "TOTAL PIGS ON FARM": "total"
+  },
+  "date_text": "Date: 29/03/2026",
+  "farm_name": "Winneba Bay Pigs",
+  "opening_col": 2,
+  "plus_col": 3,
+  "minus_col": 4,
+  "sales_col": 5,
+  "closing_col": 6
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}

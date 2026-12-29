@@ -1,0 +1,80 @@
+{
+ "id": "count-c-03",
+ "tier": "C",
+ "route": "herd_counts",
+ "layout_name": "wide",
+ "tags": [
+  "tier:C",
+  "wide",
+  "date:dd/MM/yy",
+  "enc:utf-8",
+  "delim:','",
+  "rows:1",
+  "inject:total"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "farm_name": "Ho Volta Piggery",
+ "date": {
+  "text": "08/03/26",
+  "format": "dd/MM/yy",
+  "as_of": "2026-03-08",
+  "period": null,
+  "order": "day",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "boar": 2,
+  "sow": 13,
+  "barrow": 5,
+  "piglet": 60,
+  "weaner": 77,
+  "grower": 79
+ },
+ "measures": {
+  "closing": {
+   "boar": 2,
+   "sow": 13,
+   "barrow": 5,
+   "piglet": 60,
+   "weaner": 77,
+   "grower": 79
+  }
+ },
+ "reported_totals": {
+  "closing": 240
+ },
+ "labels": {
+  "Boars": "boar",
+  "Sows": "sow",
+  "Barrows": "barrow",
+  "Piglets": "piglet",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Total pigs": "total"
+ },
+ "layout": {
+  "orientation": "columns",
+  "header_row": 2,
+  "date_col": 0,
+  "labels": {
+   "Boars": "boar",
+   "Sows": "sow",
+   "Barrows": "barrow",
+   "Piglets": "piglet",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Total pigs": "total"
+  },
+  "date_text": null,
+  "farm_name": "Ho Volta Piggery"
+ },
+ "issues": [
+  [
+   "total_mismatch",
+   "closing"
+  ]
+ ],
+ "injected": true,
+ "split": "test"
+}
