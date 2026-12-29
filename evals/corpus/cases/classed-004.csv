@@ -1,0 +1,47 @@
+Animal Tag,Dam,Growth Phase,Birth Date,Sex,Barrow?,Breed
+NP-001,,Finisher,02/11/2024,Boar,N,Duroc
+NP-002,,Finisher,18/10/2023,Boar,N,Duroc
+NP-003,,Finisher,30/09/2024,Sow,-,Large White
+NP-004,,Finisher,20/07/2024,Sow,-,Large White
+NP-005,,Finisher,27/12/2024,Sow,-,Landrace
+NP-006,,Finisher,05/08/2023,Sow,-,Duroc
+NP-007,,Finisher,23/04/2024,Sow,-,Local
+NP-008,NP-005,Finisher,08/09/2025,Sow,-,Local
+NP-009,NP-003,Weaner,04/05/2026,Sow,-,Landrace
+NP-010,NP-003,Finisher,14/09/2025,Sow,-,Landrace
+NP-011,NP-004,Finisher,30/12/2025,Sow,-,Mixed Breed
+NP-012,,Finisher,05/11/2025,Sow,-,Duroc
+NP-013,,Weaner,24/04/2026,Sow,-,Landrace
+NP-014,NP-006,Finisher,04/11/2025,Sow,-,Duroc
+NP-015,,Weaner,01/04/2026,Boar,N,Duroc
+NP-016,,Weaner,10/04/2026,Boar,Y,Large White
+NP-017,NP-007,Finisher,13/10/2025,Sow,-,Landrace
+NP-018,,Finisher,08/01/2026,Sow,-,Large White
+NP-019,NP-003,Grower,10/03/2026,Boar,N,Mixed Breed
+NP-020,,Finisher,08/09/2025,Sow,-,Landrace
+NP-021,NP-005,Weaner,01/05/2026,Boar,Y,Local
+NP-022,NP-004,Grower,06/03/2026,Sow,-,Mixed Breed
+NP-023,,Grower,13/02/2026,Sow,-,Mixed Breed
+NP-024,NP-007,Weaner,24/04/2026,Boar,N,Local
+NP-025,NP-003,Grower,23/01/2026,Boar,N,Large White
+NP-026,,Weaner,27/04/2026,Boar,Y,Mixed Breed
+NP-027,NP-006,Finisher,31/10/2025,Sow,-,Landrace
+NP-028,NP-007,Finisher,17/11/2025,Sow,-,Local
+NP-029,NP-006,Finisher,22/09/2025,Boar,N,Duroc
+NP-030,,Grower,03/03/2026,Boar,N,Duroc
+NP-031,NP-004,Finisher,19/10/2025,Sow,-,Duroc
+NP-032,NP-003,Finisher,21/10/2025,Sow,-,Large White
+NP-033,NP-003,Finisher,18/12/2025,Boar,N,Large White
+NP-034,,Weaner,21/04/2026,Sow,-,Duroc
+NP-035,,Finisher,30/09/2025,Boar,Y,Duroc
+NP-036,NP-005,Grower,01/02/2026,Sow,-,Large White
+NP-037,NP-006,Grower,17/01/2026,Boar,N,Duroc
+NP-038,NP-007,Finisher,07/12/2025,Sow,-,Landrace
+NP-039,NP-003,Grower,06/03/2026,Boar,Y,Mixed Breed
+NP-040,NP-006,Finisher,24/09/2025,Boar,Y,Duroc
+NP-041,,Finisher,30/12/2025,Boar,N,Large White
+NP-042,NP-005,Finisher,06/10/2025,Sow,-,Mixed Breed
+NP-043,NP-003,Finisher,13/11/2025,Boar,N,Landrace
+NP-044,,Weaner,25/03/2026,Sow,-,Local
+NP-045,NP-006,Finisher,19/09/2025,Sow,-,Mixed Breed
+NP-046,NP-005,Grower,28/02/2026,Boar,N,Mixed Breed

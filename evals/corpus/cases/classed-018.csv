@@ -1,0 +1,36 @@
+﻿Pig Tag,Health Notes,Class (Age/Sex),Breed Type,Born On,Gender,Wt (kg),Sire
+A-0001,to be sold,STUD,Mixed Breed,06/07/2024,Male,159,
+A-0002,,FINISHER,Mixed Breed,11/10/2023,Female,258,
+A-0003,to be sold,FINISHER,Mixed Breed,03/11/2024,Female,212,
+A-0004,sow’s first litter,SOW,Large White,25/02/2024,Female,242,
+A-0005,weaned at 28 days,SOW,Large White,11/07/2023,Female,207,
+A-0006,,BARROW,Mixed Breed,28/12/2025,Male,105,A-0001
+A-0007,,STUD,Mixed Breed,17/12/2025,Male,109,
+A-0008,,WEANER,Large White,02/05/2026,Male,34,A-0001
+A-0009,pen 3,FINISHER,Local,10/11/2025,Male,129,A-0001
+A-0010,,GROWER,Landrace,02/03/2026,Male,70,A-0001
+A-0011,vaccinated,GROWER,Duroc,25/02/2026,Male,64,A-0001
+A-0012,sow’s first litter,BARROW,Large White,31/03/2026,Male,53,
+A-0013,weaned at 28 days,GILT,Mixed Breed,07/10/2025,Female,148,
+A-0014,,GROWER,Landrace,01/03/2026,Female,70,A-0001
+A-0015,to be sold,FINISHER,Mixed Breed,11/09/2025,Male,161,A-0001
+A-0016,,GROWER,Large White,12/03/2026,Male,62,A-0001
+A-0017,weaned at 28 days,GILT,Landrace,14/10/2025,Female,150,A-0001
+A-0018,,GILT,Landrace,25/02/2026,Female,68,
+A-0019,weaned at 28 days,FINISHER,Local,11/12/2025,Female,112,A-0001
+A-0020,,BARROW,Mixed Breed,27/03/2026,Male,58,
+A-0021,vaccinated,GILT,Local,18/01/2026,Female,93,A-0001
+A-0022,sow’s first litter,STUD,Mixed Breed,25/02/2026,Male,65,A-0001
+A-0023,,STUD,Duroc,13/03/2026,Male,61,
+A-0024,,STUD,Mixed Breed,23/10/2025,Male,145,A-0001
+A-0025,,GROWER,Landrace,15/02/2026,Male,74,A-0001
+A-0026,,GROWER,Landrace,10/03/2026,Female,65,
+A-0027,,WEANER,Duroc,24/04/2026,Male,41,
+A-0028,,WEANER,Mixed Breed,21/05/2026,Female,25,A-0001
+A-0029,,FINISHER,Duroc,09/02/2026,Female,90,
+A-0030,sick – treated,STUD,Mixed Breed,24/12/2025,Male,105,A-0001
+A-0031,,GILT,Duroc,17/03/2026,Female,56,
+A-0032,,GILT,Mixed Breed,06/05/2026,Female,40,A-0001
+A-0033,weaned at 28 days,GROWER,Large White,04/04/2026,Male,50,
+A-0034,to be sold,FINISHER,Duroc,01/10/2025,Female,153,A-0001
+A-0035,,GROWER,Local,26/01/2026,Male,88,A-0001

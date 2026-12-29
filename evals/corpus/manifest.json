@@ -1585,6 +1585,421 @@
    ],
    "pigs": 55,
    "csv_sha256": "5c1b94956f032ebe03bf970f42bc1c6c3b887a568d8dd020d32c42b395ac2033"
+  },
+  {
+   "id": "classed-001",
+   "category": "classed",
+   "split": "test",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8",
+    "no_weight",
+    "sex:sow_boar",
+    "unseen_headers",
+    "class:age"
+   ],
+   "pigs": 52,
+   "csv_sha256": "4d65fc3429d5b9e1edb5ec065e539616e761fbeb120773bf7c13adc8ca0b5163"
+  },
+  {
+   "id": "classed-002",
+   "category": "classed",
+   "split": "test",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8-sig",
+    "no_weight",
+    "junk_columns",
+    "sex:sow_boar",
+    "unseen_headers",
+    "class:age",
+    "class:plural"
+   ],
+   "pigs": 48,
+   "csv_sha256": "3573c381269340f42da92f42df5ae2a81d71b05ca97e02011fdcfa5f83042505"
+  },
+  {
+   "id": "classed-003",
+   "category": "classed",
+   "split": "test",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yy",
+    "enc:utf-8",
+    "sex:sow_boar",
+    "unseen_headers",
+    "class:age",
+    "class:farm_words",
+    "class:case_lower"
+   ],
+   "pigs": 31,
+   "csv_sha256": "e194acd275e1697564385ce2cf8c88e3909311f3fa02965e9a9a72ef05951daf"
+  },
+  {
+   "id": "classed-004",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8",
+    "no_weight",
+    "sex:sow_boar_only",
+    "unseen_headers",
+    "class:age"
+   ],
+   "pigs": 46,
+   "csv_sha256": "f894b0be2f6b0e5e7fcab4aaf8d3b738e0ed2901a541c427690c8d8602c020c2"
+  },
+  {
+   "id": "classed-005",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8-sig",
+    "junk_columns",
+    "sex:sow_boar",
+    "unseen_headers",
+    "class:age",
+    "class:contradicts_dob",
+    "class:case_upper"
+   ],
+   "pigs": 18,
+   "csv_sha256": "1892f427025a73dd56c138c4305284224197ea1709de4f251d72992df09420c1"
+  },
+  {
+   "id": "classed-006",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8",
+    "sex:sow_boar",
+    "unseen_headers",
+    "class:age",
+    "class:contradicts_dob",
+    "class:farm_words"
+   ],
+   "pigs": 36,
+   "csv_sha256": "dec9a175adf6d1ad4973cb772a65c0664f4e2e81494cc5a369e45af660c26c87"
+  },
+  {
+   "id": "classed-007",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:iso",
+    "enc:utf-8-sig",
+    "blank_rows",
+    "sex:f_m",
+    "unseen_headers",
+    "class:gender",
+    "class:plural"
+   ],
+   "pigs": 56,
+   "csv_sha256": "8cb181ec1356536dae240a8d918bb8583083b7686a229ff57cbb4cc080939523"
+  },
+  {
+   "id": "classed-008",
+   "category": "classed",
+   "split": "test",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8",
+    "sex:sow_boar",
+    "unseen_headers",
+    "class:gender",
+    "class:plural",
+    "class:case_lower"
+   ],
+   "pigs": 26,
+   "csv_sha256": "49fc171531cf0643d8a385612fe1db36b9e1ddaa0137e4b51ec56de4a8a991eb"
+  },
+  {
+   "id": "classed-009",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:cp1252",
+    "sex:sow_boar",
+    "class:gender",
+    "class:farm_words",
+    "class:case_mixed"
+   ],
+   "pigs": 36,
+   "csv_sha256": "5f0cdc4a58aafb3503e6ba39bc67b64bb1fb88b7c2ae1c144400a571fe81bd2d"
+  },
+  {
+   "id": "classed-010",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8",
+    "sex:none",
+    "unseen_headers",
+    "class:gender",
+    "class:no_sex_column",
+    "class:case_lower"
+   ],
+   "pigs": 42,
+   "csv_sha256": "2ab4f46baaeb51791910669c7e67286a4832f99e8587ed8a16439863cc8344cb"
+  },
+  {
+   "id": "classed-011",
+   "category": "classed",
+   "split": "test",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8-sig",
+    "no_weight",
+    "junk_columns",
+    "sex:none",
+    "unseen_headers",
+    "class:gender",
+    "class:no_sex_column",
+    "class:plural"
+   ],
+   "pigs": 43,
+   "csv_sha256": "dbc95c782ec442f112f6ffd2452f65c8444600c9c381a4ea7195434ba1c55b1d"
+  },
+  {
+   "id": "classed-012",
+   "category": "classed",
+   "split": "test",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8-sig",
+    "sex:none",
+    "unseen_headers",
+    "class:gender",
+    "class:no_sex_column",
+    "class:farm_words"
+   ],
+   "pigs": 43,
+   "csv_sha256": "53ea6a4d422dd154b92084dc8f861ca784fd32fa556415a62cfb67ae2f8c15a7"
+  },
+  {
+   "id": "classed-013",
+   "category": "classed",
+   "split": "test",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8",
+    "sex:none",
+    "unseen_headers",
+    "class:gender",
+    "class:no_sex_column",
+    "class:case_mixed"
+   ],
+   "pigs": 58,
+   "csv_sha256": "f26727b598090eea059bbdad377fef3134018f33131606370848e4d1c7648ac6"
+  },
+  {
+   "id": "classed-014",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8",
+    "sex:sow_boar_only",
+    "unseen_headers",
+    "class:general",
+    "class:case_upper"
+   ],
+   "pigs": 30,
+   "csv_sha256": "97a6aedc43d50ce20d9899433286a950930d538b690d14b2b84d9fed9875f6a5"
+  },
+  {
+   "id": "classed-015",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8",
+    "junk_columns",
+    "sex:f_m",
+    "unseen_headers",
+    "class:general",
+    "class:farm_words",
+    "class:case_lower"
+   ],
+   "pigs": 44,
+   "csv_sha256": "dc73fb3df7c09414afc32949c07105ca4d0be5e301cbcc5a1133fe3f4a55ff04"
+  },
+  {
+   "id": "classed-016",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8",
+    "sex:female_male",
+    "unseen_headers",
+    "class:general",
+    "class:case_upper"
+   ],
+   "pigs": 50,
+   "csv_sha256": "8faaaab9b72f80d23107748002f570fbcd1540c87310bd0ffbdb0082463b1816"
+  },
+  {
+   "id": "classed-017",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8-sig",
+    "blank_rows",
+    "no_breed",
+    "sex:female_male",
+    "unseen_headers",
+    "class:general",
+    "class:case_mixed"
+   ],
+   "pigs": 56,
+   "csv_sha256": "392f624488bfcd1d9a2b5e49be06b619e294027cc34e8f419d1710b3f4c89183"
+  },
+  {
+   "id": "classed-018",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8-sig",
+    "sex:female_male",
+    "unseen_headers",
+    "class:general",
+    "class:contradicts_dob",
+    "class:farm_words",
+    "class:case_upper"
+   ],
+   "pigs": 35,
+   "csv_sha256": "c44b517ef40dc2d5f2c6293a295be57e77c9254f1056d2c68e4e614461de158b"
+  },
+  {
+   "id": "classed-019",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yy",
+    "enc:cp1252",
+    "blank_rows",
+    "sex:sow_boar_only",
+    "unseen_headers",
+    "class:both",
+    "class:plural"
+   ],
+   "pigs": 53,
+   "csv_sha256": "53a2d72a180d180cec18fd8f8f0b65ab3f166404a6de7ec3a41fc3ca09cbb08e"
+  },
+  {
+   "id": "classed-020",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:cp1252",
+    "sex:none",
+    "unseen_headers",
+    "class:both",
+    "class:no_sex_column",
+    "class:case_mixed"
+   ],
+   "pigs": 60,
+   "csv_sha256": "5bb07c266ce39fb449965a9afcc580d161781aa4503c6b267121f2aa0aeb1517"
+  },
+  {
+   "id": "classed-021",
+   "category": "classed",
+   "split": "test",
+   "supported": true,
+   "tags": [
+    "date:dd.MM.yyyy",
+    "enc:utf-8",
+    "junk_columns",
+    "sex:sow_boar_only",
+    "unseen_headers",
+    "class:both",
+    "class:farm_words",
+    "class:case_lower"
+   ],
+   "pigs": 34,
+   "csv_sha256": "1a085b7dcbf0e17463ff67b64290f9e6f20f48035eae614c0207698fbe109bbb"
+  },
+  {
+   "id": "classed-022",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:cp1252",
+    "no_breed",
+    "junk_columns",
+    "sex:none",
+    "unseen_headers",
+    "class:both",
+    "class:no_sex_column"
+   ],
+   "pigs": 15,
+   "csv_sha256": "349d5f351aaf3a97db6252111074740bc6ddb7571561c2f1b9f7494dfabc8046"
+  },
+  {
+   "id": "classed-023",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8",
+    "sex:sow_boar",
+    "unseen_headers",
+    "class:both",
+    "class:contradicts_dob",
+    "class:case_lower"
+   ],
+   "pigs": 60,
+   "csv_sha256": "6184cb618f61592fa183e11bce46dc4ff1ad50cd3800f7388dcfe41e07d6cca0"
+  },
+  {
+   "id": "classed-024",
+   "category": "classed",
+   "split": "dev",
+   "supported": true,
+   "tags": [
+    "date:dd/MM/yyyy",
+    "enc:utf-8-sig",
+    "no_weight",
+    "junk_columns",
+    "sex:none",
+    "unseen_headers",
+    "class:both",
+    "class:no_sex_column",
+    "class:farm_words",
+    "class:plural"
+   ],
+   "pigs": 26,
+   "csv_sha256": "4c01c611ef26dcef07e151583393c613c7dd6dba98e2943c0af18d5458b4fd6d"
   }
  ]
 }

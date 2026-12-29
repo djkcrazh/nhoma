@@ -1,0 +1,49 @@
+﻿Pig ID,Health Notes,Age Class,Gender,Date Born,Date Weaned,Mother's Tag,Father,Breed
+A-0001,sow’s first litter,Finishers,Boar,17/02/2025,17/03/2025,,,Mixed Breed
+A-0002,,Finishers,Boar,18/12/2023,15/01/2024,,,Local
+A-0003,weaned at 28 days,Finishers,Sow,29/11/2023,27/12/2023,,,Mixed Breed
+A-0004,,Finishers,Sow,06/04/2024,04/05/2024,,,Local
+A-0005,,Finishers,Sow,01/10/2023,29/10/2023,,,Large White
+A-0006,sow’s first litter,Finishers,Sow,28/01/2025,25/02/2025,,,Duroc
+A-0007,,Finishers,Sow,12/10/2023,09/11/2023,,,Local
+A-0008,,Finishers,Sow,22/09/2024,20/10/2024,,,Large White
+A-0009,weaned at 28 days,Weaners,Gilt,28/03/2026,25/04/2026,A-0006,A-0002,Local
+A-0010,,Weaners,Boar,19/03/2026,16/04/2026,A-0006,A-0002,Large White
+A-0011,,Growers,Boar,26/01/2026,23/02/2026,,A-0001,Local
+A-0012,weaned at 28 days,Finishers,Barrow,03/11/2025,01/12/2025,A-0005,A-0002,Local
+A-0013,good mother,Weaners,Gilt,11/03/2026,08/04/2026,A-0003,,Mixed Breed
+A-0014,sick – treated,Finishers,Gilt,21/09/2025,19/10/2025,,A-0001,Local
+A-0015,sow’s first litter,Weaners,Gilt,13/04/2026,11/05/2026,A-0003,A-0002,Local
+A-0016,vaccinated,Piglets,Barrow,21/05/2026,18/06/2026,,,Large White
+A-0017,good mother,Weaners,Barrow,24/04/2026,22/05/2026,A-0007,A-0002,Large White
+A-0018,pen 3,Growers,Gilt,26/01/2026,23/02/2026,A-0008,A-0002,Duroc
+A-0019,pen 3,Finishers,Gilt,12/01/2026,09/02/2026,,A-0001,Local
+A-0020,vaccinated,Finishers,Barrow,14/12/2025,11/01/2026,A-0008,,Large White
+A-0021,pen 3,Weaners,Gilt,04/05/2026,01/06/2026,A-0006,A-0002,Mixed Breed
+A-0022,,Finishers,Gilt,28/11/2025,26/12/2025,,,Large White
+A-0023,vaccinated,Growers,Boar,20/01/2026,17/02/2026,A-0003,,Landrace
+A-0024,sick – treated,Growers,Gilt,31/01/2026,28/02/2026,A-0005,A-0002,Local
+A-0025,to be sold,Weaners,Gilt,21/03/2026,18/04/2026,,A-0001,Duroc
+A-0026,pen 3,Finishers,Boar,02/12/2025,30/12/2025,,A-0001,Duroc
+A-0027,weaned at 28 days,Finishers,Barrow,20/12/2025,17/01/2026,A-0003,,Local
+A-0028,sick – treated,Growers,Barrow,23/02/2026,23/03/2026,A-0004,A-0002,Local
+A-0029,,Finishers,Gilt,07/10/2025,04/11/2025,A-0004,A-0002,Local
+A-0030,good mother,Piglets,Gilt,15/05/2026,12/06/2026,A-0004,A-0001,Mixed Breed
+A-0031,sow’s first litter,Finishers,Gilt,15/11/2025,13/12/2025,,,Duroc
+A-0032,sick – treated,Growers,Barrow,18/02/2026,18/03/2026,A-0003,,Duroc
+A-0033,sick – treated,Finishers,Boar,01/11/2025,29/11/2025,,,Large White
+A-0034,sick – treated,Finishers,Gilt,05/10/2025,02/11/2025,A-0004,,Mixed Breed
+A-0035,sick – treated,Growers,Barrow,16/01/2026,13/02/2026,A-0006,A-0002,Local
+A-0036,sick – treated,Finishers,Boar,29/11/2025,27/12/2025,A-0006,A-0002,Local
+A-0037,,Finishers,Barrow,09/01/2026,06/02/2026,,A-0002,Landrace
+A-0038,,Finishers,Boar,27/10/2025,24/11/2025,,A-0001,Large White
+A-0039,,Finishers,Gilt,18/11/2025,16/12/2025,A-0006,A-0001,Large White
+A-0040,,Weaners,Gilt,13/03/2026,10/04/2026,A-0008,,Landrace
+A-0041,sow’s first litter,Finishers,Barrow,06/01/2026,03/02/2026,A-0005,A-0001,Large White
+A-0042,vaccinated,Finishers,Barrow,28/12/2025,25/01/2026,A-0004,,Large White
+A-0043,good mother,Finishers,Gilt,31/10/2025,28/11/2025,A-0006,A-0001,Landrace
+A-0044,to be sold,Finishers,Boar,27/09/2025,25/10/2025,,,Large White
+A-0045,weaned at 28 days,Finishers,Barrow,21/10/2025,18/11/2025,A-0008,,Large White
+A-0046,,Weaners,Gilt,01/05/2026,29/05/2026,,,Duroc
+A-0047,sow’s first litter,Finishers,Barrow,15/09/2025,13/10/2025,A-0006,A-0001,Mixed Breed
+A-0048,pen 3,Weaners,Gilt,02/05/2026,30/05/2026,A-0003,,Large White

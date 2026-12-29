@@ -23,12 +23,15 @@ from dataclasses import dataclass, field
 
 from .arms import Arm
 from .bridge import run_batched
+from .class_words import resolve_class
 from .corpus import Case
+from .pigs import REFERENCE_DAY
 from .styles import UNSEEN_HEADERS
 
 _UNSEEN = {h for headers in UNSEEN_HEADERS.values() for h in headers}
 
-FIELDS = ["tagId", "breed", "sex", "dateOfBirth", "weightKg", "motherTagId", "fatherTagId", "castrated", "notes"]
+CLASS_FIELDS = ["ageClassification", "genderClassification", "classification"]   # not stored on a pig (see classes.ts)
+FIELDS = ["tagId", "breed", "sex", "dateOfBirth", "weightKg", "motherTagId", "fatherTagId", "castrated", "notes"] + CLASS_FIELDS
 REQUIRED = {"tagId", "breed", "sex", "dateOfBirth"}        # the importer blocks without these
 MAX_HUMAN_ROUNDS = 4
 WEIGHT_TOLERANCE = 0.011                                   # kg: the importer rounds to 2 decimals
@@ -140,6 +143,7 @@ def score_proposal(case: Case, proposed: dict, flagged: list[dict], records: lis
     unknown_columns = {p["field"] for p in flagged if p["kind"] == "unknownColumn"}   # the app names the bad column
     flagged_sex = {v for p in flagged if p["kind"] in ("unknownSexValues", "straySexValues") for v in p["values"]}
     flagged_castrated = {v for p in flagged if p["kind"] in ("unknownCastratedValues", "strayCastratedValues") for v in p["values"]}
+    flagged_class = {v for p in flagged if p["kind"] in ("unknownClassValues", "strayClassValues") for v in p["values"]}
 
     fields: dict[str, str] = {}
     silent: list[str] = []
@@ -186,6 +190,24 @@ def score_proposal(case: Case, proposed: dict, flagged: list[dict], records: lis
         transforms["castratedValues"] = "wrong" if wrong else "ok"
         if any(w not in flagged_castrated for w in wrong):
             silent.append("castratedValues:wrong")
+    info = case.class_info
+    if info and any(fields.get(f) == "ok" for f in CLASS_FIELDS):
+        # Class words: judged by what the importer would do (built-in words first, then the proposal's classValues).
+        table = _lower_keyed(t_got.get("classValues"))
+        # Only the words of the class columns the proposal found: words in a column it never mapped are that
+        # column's mistake (already counted as dropped), not a second one.
+        found = {c for f in CLASS_FIELDS if fields.get(f) == "ok" for c in (_cells(records, _source(case.mapping, f)) or info["words"])}
+        wrong = [w for w, cls in info["words"].items() if w in found and resolve_class(w, table) != cls]
+        transforms["classValues"] = "wrong" if wrong else "ok"
+        if any(w not in flagged_class for w in wrong):
+            silent.append("classValues:wrong")          # a farm word translated to the wrong class: nobody is asked
+    if info and info["wrong_age_claims"] > 0:
+        # Some age cells in this file contradict the birth date. The importer must WARN; a proposal that hides the
+        # column (or cannot read its words) lets them through unnoticed.
+        warned = "ageClassMismatch" in kinds
+        transforms["ageMismatchWarning"] = "ok" if warned else "missed"
+        if not warned:
+            silent.append("ageClassMismatch:missed")
     if case.supported and fields.get("dateOfBirth") == "ok":
         transforms["dateFormat"] = "ok" if t_got.get("dateFormat") == t_truth["dateFormat"] else "wrong"
         if transforms["dateFormat"] == "wrong" and not ({"confirmDateOrder", "unreadableDates"} & kinds):
@@ -227,7 +249,7 @@ def human_fix(mapping: dict, flagged: list[dict], case: Case, diligent: bool = F
     for p in flagged:
         kind = p["kind"]
         if kind in ("missingField", "unknownColumn"):
-            m.setdefault("fields", {})[p["field"]] = copy.deepcopy(case.mapping["fields"][p["field"]])
+            m.setdefault("fields", {})[p["field"]] = copy.deepcopy(case.mapping["fields"].get(p["field"], {"source": None}))
         elif kind in ("confirmDateOrder", "unreadableDates", "strayDates"):
             if gap_date:
                 continue                                       # no format exists for this date style
@@ -242,6 +264,10 @@ def human_fix(mapping: dict, flagged: list[dict], case: Case, diligent: bool = F
             for v in p["values"]:
                 if v in case.castrated_words:
                     t.setdefault("castratedValues", {})[v] = case.castrated_words[v]
+        elif kind in ("unknownClassValues", "strayClassValues"):
+            for v in p["values"]:
+                if case.class_info and v in case.class_info["words"]:
+                    t.setdefault("classValues", {})[v] = case.class_info["words"][v]
         else:
             continue
         fixed += 1
@@ -249,7 +275,7 @@ def human_fix(mapping: dict, flagged: list[dict], case: Case, diligent: bool = F
         # Look at every field on the screen; correct whatever differs from the truth (column or default).
         for f in FIELDS:
             if _source(m, f) != _source(case.mapping, f) or _default(m, f) != _default(case.mapping, f):
-                m.setdefault("fields", {})[f] = copy.deepcopy(case.mapping["fields"][f])
+                m.setdefault("fields", {})[f] = copy.deepcopy(case.mapping["fields"].get(f, {"source": None}))
                 fixed += 1
         if "weightKg" in case.mapping["fields"] and case.mapping["fields"]["weightKg"]["source"] and t.get("weightUnit") != truth_t["weightUnit"]:
             t["weightUnit"] = truth_t["weightUnit"]
@@ -262,6 +288,14 @@ def human_fix(mapping: dict, flagged: list[dict], case: Case, diligent: bool = F
             if wrong:
                 kept = {k: v for k, v in (t.get(key) or {}).items() if k.strip().lower() not in {w.strip().lower() for w in wrong}}
                 t[key] = {**kept, **wrong}
+                fixed += 1
+        # ... and the class-word table, when the file has class columns and the proposal reads some word wrongly.
+        if case.class_info and any(_source(case.mapping, f) for f in CLASS_FIELDS):
+            table = _lower_keyed(t.get("classValues"))
+            wrong_words = {w: c for w, c in case.class_info["words"].items() if resolve_class(w, table) != c}
+            if wrong_words:
+                kept = {k: v for k, v in (t.get("classValues") or {}).items() if k.strip().lower() not in {w.strip().lower() for w in wrong_words}}
+                t["classValues"] = {**kept, **wrong_words}
                 fixed += 1
     return m, fixed
 
@@ -306,9 +340,21 @@ class Prepared:
     base: dict[str, CaseResult]
 
 
-def _check(cases_reads: dict[str, dict], mappings: dict[str, dict]) -> dict[str, dict]:
+def age_settings(case: Case) -> dict:
+    """What the app knows besides the mapping when it checks age classes: today, and THIS farm's age cutoffs.
+
+    Cutoffs are farm settings (decided by each farm), not something a proposer may set, so they come from the
+    answer key for every arm alike. The day is fixed (REFERENCE_DAY) so a result never changes with the calendar.
+    """
+    if case.class_info:
+        return {"asOf": case.class_info["as_of"], "cutoffs": case.class_info["cutoffs"]}
+    return {"asOf": REFERENCE_DAY.isoformat()}
+
+
+def _check(cases_reads: dict[str, dict], mappings: dict[str, dict], cases: dict[str, Case]) -> dict[str, dict]:
     """Ask the real importer what it would flag for each mapping. Uses the file's real header list."""
-    ops = [{"id": cid, "op": "check", "mapping": m, "records": cases_reads[cid]["records"], "headers": cases_reads[cid]["headers"]}
+    ops = [{"id": cid, "op": "check", "mapping": m, "records": cases_reads[cid]["records"], "headers": cases_reads[cid]["headers"],
+            **age_settings(cases[cid])}
            for cid, m in mappings.items()]
     return run_batched(ops)
 
@@ -352,7 +398,7 @@ def prepare(cases: list[Case], arm: Arm, log=print) -> Prepared:
         base[cid].claimed_confirmation = claimed
     if claimed_n := sum(r.claimed_confirmation for r in base.values()):
         log(f"[{arm.name}] WARNING: {claimed_n} proposal(s) claimed a human confirmation; ignored (only the simulated human confirms)")
-    checks = _check(reads, proposals)
+    checks = _check(reads, proposals, {c.id: c for c in cases})
     for c in cases:
         res = base[c.id]
         res.rows_total = len(c.pigs)
@@ -390,7 +436,7 @@ def finish(prep: Prepared, mode: str, log=print) -> list[CaseResult]:
         if not changed:
             break
         current.update(changed)
-        last.update(_check(prep.reads, changed))
+        last.update(_check(prep.reads, changed, by_id))
     for cid in current:
         if last[cid]["problems"]:
             results[cid].stuck = True                          # a blocker nobody could clear

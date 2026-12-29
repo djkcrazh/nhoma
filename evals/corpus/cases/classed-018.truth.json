@@ -1,0 +1,554 @@
+{
+ "id": "classed-018",
+ "category": "classed",
+ "split": "dev",
+ "tags": [
+  "date:dd/MM/yyyy",
+  "enc:utf-8-sig",
+  "sex:female_male",
+  "unseen_headers",
+  "class:general",
+  "class:contradicts_dob",
+  "class:farm_words",
+  "class:case_upper"
+ ],
+ "gap_reasons": [],
+ "encoding": "utf-8-sig",
+ "style": {
+  "date_fmt": "dd/MM/yyyy",
+  "number_fmt": "en",
+  "weight_unit": "kg",
+  "delimiter": ",",
+  "n_pigs": 35,
+  "columns": [
+   "tagId",
+   "notes",
+   "classification",
+   "breed",
+   "dateOfBirth",
+   "sex",
+   "weightKg",
+   "fatherTagId"
+  ],
+  "headers": {
+   "tagId": "Pig Tag",
+   "sex": "Gender",
+   "dateOfBirth": "Born On",
+   "breed": "Breed Type",
+   "weightKg": "Wt (kg)",
+   "fatherTagId": "Sire",
+   "notes": "Health Notes",
+   "classification": "Class (Age/Sex)"
+  },
+  "sex_set": "female_male",
+  "castrated_set": "yes_no"
+ },
+ "mapping": {
+  "version": 1,
+  "fields": {
+   "tagId": {
+    "source": "Pig Tag"
+   },
+   "breed": {
+    "source": "Breed Type"
+   },
+   "sex": {
+    "source": "Gender"
+   },
+   "dateOfBirth": {
+    "source": "Born On"
+   },
+   "weightKg": {
+    "source": "Wt (kg)"
+   },
+   "motherTagId": {
+    "source": null
+   },
+   "fatherTagId": {
+    "source": "Sire"
+   },
+   "castrated": {
+    "source": null
+   },
+   "notes": {
+    "source": "Health Notes"
+   },
+   "classification": {
+    "source": "Class (Age/Sex)"
+   }
+  },
+  "transforms": {
+   "sexValues": {
+    "Female": "FEMALE",
+    "Male": "MALE"
+   },
+   "dateFormat": "dd/MM/yyyy",
+   "dateFormatConfirmed": true,
+   "weightUnit": "kg",
+   "numberFormat": "en",
+   "numberFormatConfirmed": true,
+   "castratedValues": {
+    "Yes": true,
+    "No": false
+   },
+   "classValues": {
+    "Stud": "boar",
+    "Sucker": "piglet"
+   }
+  }
+ },
+ "sex_words": {
+  "Female": "FEMALE",
+  "Male": "MALE"
+ },
+ "castrated_words": {
+  "Yes": true,
+  "No": false
+ },
+ "pigs": [
+  {
+   "tag": "A-0001",
+   "breed": "Mixed Breed",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2024-07-06",
+   "weight_kg": 159.0,
+   "mother": null,
+   "father": null,
+   "castrated": false,
+   "notes": "to be sold"
+  },
+  {
+   "tag": "A-0002",
+   "breed": "Mixed Breed",
+   "sex": "FEMALE",
+   "role": "sow",
+   "date_of_birth": "2023-10-11",
+   "weight_kg": 258.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "A-0003",
+   "breed": "Mixed Breed",
+   "sex": "FEMALE",
+   "role": "sow",
+   "date_of_birth": "2024-11-03",
+   "weight_kg": 212.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": "to be sold"
+  },
+  {
+   "tag": "A-0004",
+   "breed": "Large White",
+   "sex": "FEMALE",
+   "role": "sow",
+   "date_of_birth": "2024-02-25",
+   "weight_kg": 242.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": "sow’s first litter"
+  },
+  {
+   "tag": "A-0005",
+   "breed": "Large White",
+   "sex": "FEMALE",
+   "role": "sow",
+   "date_of_birth": "2023-07-11",
+   "weight_kg": 207.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": "weaned at 28 days"
+  },
+  {
+   "tag": "A-0006",
+   "breed": "Mixed Breed",
+   "sex": "MALE",
+   "role": "barrow",
+   "date_of_birth": "2025-12-28",
+   "weight_kg": 105.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": true,
+   "notes": ""
+  },
+  {
+   "tag": "A-0007",
+   "breed": "Mixed Breed",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2025-12-17",
+   "weight_kg": 109.0,
+   "mother": null,
+   "father": null,
+   "castrated": false,
+   "notes": ""
+  },
+  {
+   "tag": "A-0008",
+   "breed": "Large White",
+   "sex": "MALE",
+   "role": "barrow",
+   "date_of_birth": "2026-05-02",
+   "weight_kg": 34.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "A-0009",
+   "breed": "Local",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2025-11-10",
+   "weight_kg": 129.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": "pen 3"
+  },
+  {
+   "tag": "A-0010",
+   "breed": "Landrace",
+   "sex": "MALE",
+   "role": "barrow",
+   "date_of_birth": "2026-03-02",
+   "weight_kg": 70.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "A-0011",
+   "breed": "Duroc",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2026-02-25",
+   "weight_kg": 64.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": "vaccinated"
+  },
+  {
+   "tag": "A-0012",
+   "breed": "Large White",
+   "sex": "MALE",
+   "role": "barrow",
+   "date_of_birth": "2026-03-31",
+   "weight_kg": 53.0,
+   "mother": null,
+   "father": null,
+   "castrated": true,
+   "notes": "sow’s first litter"
+  },
+  {
+   "tag": "A-0013",
+   "breed": "Mixed Breed",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2025-10-07",
+   "weight_kg": 148.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": "weaned at 28 days"
+  },
+  {
+   "tag": "A-0014",
+   "breed": "Landrace",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-03-01",
+   "weight_kg": 70.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "A-0015",
+   "breed": "Mixed Breed",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2025-09-11",
+   "weight_kg": 161.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": "to be sold"
+  },
+  {
+   "tag": "A-0016",
+   "breed": "Large White",
+   "sex": "MALE",
+   "role": "barrow",
+   "date_of_birth": "2026-03-12",
+   "weight_kg": 62.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "A-0017",
+   "breed": "Landrace",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2025-10-14",
+   "weight_kg": 150.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": "weaned at 28 days"
+  },
+  {
+   "tag": "A-0018",
+   "breed": "Landrace",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-02-25",
+   "weight_kg": 68.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "A-0019",
+   "breed": "Local",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2025-12-11",
+   "weight_kg": 112.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": "weaned at 28 days"
+  },
+  {
+   "tag": "A-0020",
+   "breed": "Mixed Breed",
+   "sex": "MALE",
+   "role": "barrow",
+   "date_of_birth": "2026-03-27",
+   "weight_kg": 58.0,
+   "mother": null,
+   "father": null,
+   "castrated": true,
+   "notes": ""
+  },
+  {
+   "tag": "A-0021",
+   "breed": "Local",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-01-18",
+   "weight_kg": 93.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": "vaccinated"
+  },
+  {
+   "tag": "A-0022",
+   "breed": "Mixed Breed",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2026-02-25",
+   "weight_kg": 65.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": false,
+   "notes": "sow’s first litter"
+  },
+  {
+   "tag": "A-0023",
+   "breed": "Duroc",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2026-03-13",
+   "weight_kg": 61.0,
+   "mother": null,
+   "father": null,
+   "castrated": false,
+   "notes": ""
+  },
+  {
+   "tag": "A-0024",
+   "breed": "Mixed Breed",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2025-10-23",
+   "weight_kg": 145.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": false,
+   "notes": ""
+  },
+  {
+   "tag": "A-0025",
+   "breed": "Landrace",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2026-02-15",
+   "weight_kg": 74.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "A-0026",
+   "breed": "Landrace",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-03-10",
+   "weight_kg": 65.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "A-0027",
+   "breed": "Duroc",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2026-04-24",
+   "weight_kg": 41.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "A-0028",
+   "breed": "Mixed Breed",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-05-21",
+   "weight_kg": 25.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "A-0029",
+   "breed": "Duroc",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-02-09",
+   "weight_kg": 90.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "A-0030",
+   "breed": "Mixed Breed",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2025-12-24",
+   "weight_kg": 105.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": false,
+   "notes": "sick – treated"
+  },
+  {
+   "tag": "A-0031",
+   "breed": "Duroc",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-03-17",
+   "weight_kg": 56.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "A-0032",
+   "breed": "Mixed Breed",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-05-06",
+   "weight_kg": 40.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "A-0033",
+   "breed": "Large White",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2026-04-04",
+   "weight_kg": 50.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": "weaned at 28 days"
+  },
+  {
+   "tag": "A-0034",
+   "breed": "Duroc",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2025-10-01",
+   "weight_kg": 153.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": "to be sold"
+  },
+  {
+   "tag": "A-0035",
+   "breed": "Local",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2026-01-26",
+   "weight_kg": 88.0,
+   "mother": null,
+   "father": "A-0001",
+   "castrated": null,
+   "notes": ""
+  }
+ ],
+ "class_info": {
+  "scenario": "general",
+  "has_sex_column": true,
+  "cutoffs": {
+   "weanerFrom": 28,
+   "growerFrom": 70,
+   "finisherFrom": 140
+  },
+  "as_of": "2026-06-30",
+  "class_values": {
+   "Stud": "boar",
+   "Sucker": "piglet"
+  },
+  "words": {
+   "BARROW": "barrow",
+   "FINISHER": "finisher",
+   "GILT": "gilt",
+   "GROWER": "grower",
+   "SOW": "sow",
+   "STUD": "boar",
+   "WEANER": "weaner"
+  },
+  "wrong_age_claims": 1
+ }
+}

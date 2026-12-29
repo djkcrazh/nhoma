@@ -93,6 +93,15 @@ describe("a sex class fills in what the file does not say", () => {
     expect(rows.map((r) => r.castrated)).toEqual(["no", "yes"]);
   });
 
+  it("treats a sow known only from the class column like any sow: her castrated cell may say n/a", () => {
+    const c = mappingWith({ castrated: "Cast", genderClassification: "Class" });
+    const rows = [rec({ Class: "Sow", Cast: "n/a" }), rec({ Class: "Boar", Cast: "No" }), rec({ Class: "Barrow", Cast: "Yes" })];
+    const mapped = applyMapping(rows, c);
+    expect(mapped.issues.flat()).toEqual([]);
+    expect(mapped.rows.map((r) => r.castrated)).toEqual(["", "no", "yes"]);
+    expect(checkMapping(c, rows, ["Tag", "Breed", "DOB", "Cast", "Class"])).toEqual([]);
+  });
+
   it("takes sex from a mixed `classification` column only on the rows that name a sex class", () => {
     const mixed = mappingWith({ sex: "Sex", classification: "Cls" });
     const { rows } = applyMapping([rec({ Sex: "M", Cls: "Grower" }), rec({ Sex: "", Cls: "Gilt" }), rec({ Sex: "", Cls: "Grower" })], mixed);

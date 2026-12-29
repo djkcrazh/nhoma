@@ -1,0 +1,61 @@
+Pig Number,Growth Phase,Dam,Birthday,Live Wt (kg),Sex (M/F),Gender Class,Genotype
+GH-001,grower,,30/05/2024,234,Boar,boar,Landrace
+GH-002,finisher,,20/01/2024,200,Boar,boar,Large White
+GH-003,finisher,,18/11/2024,229,Boar,boar,Large White
+GH-004,finisher,,11/11/2023,178,Sow,sow,Landrace
+GH-005,finisher,,12/01/2025,209,Sow,sow,Local
+GH-006,finisher,,07/08/2024,223,Sow,sow,Landrace
+GH-007,finisher,,23/03/2024,235,Sow,sow,Large White
+GH-008,finisher,,12/08/2024,238,Sow,sow,Large White
+GH-009,finisher,,26/01/2025,244,Sow,sow,Large White
+GH-010,weaner,,04/04/2025,228,Sow,sow,Local
+GH-011,finisher,GH-007,05/12/2025,107,Gilt,gilt,Mixed Breed
+GH-012,grower,GH-005,26/02/2026,65,Gilt,gilt,Landrace
+GH-013,grower,GH-008,07/01/2026,96,Barrow,barrow,Mixed Breed
+GH-014,grower,GH-007,21/03/2026,57,Barrow,barrow,Local
+GH-015,finisher,GH-009,06/12/2025,119,Boar,boar,Large White
+GH-016,grower,GH-010,15/03/2026,61,Barrow,barrow,Landrace
+GH-017,weaner,GH-008,26/04/2026,34,Gilt,gilt,Landrace
+GH-018,finisher,GH-008,08/09/2025,160,Boar,boar,Duroc
+GH-019,grower,,21/03/2026,50,Boar,boar,Landrace
+GH-020,weaner,GH-006,20/04/2026,35,Gilt,gilt,Landrace
+GH-021,finisher,GH-008,18/11/2025,128,Gilt,gilt,Duroc
+GH-022,weaner,GH-009,15/04/2026,44,Gilt,gilt,Mixed Breed
+GH-023,finisher,,19/09/2025,157,Gilt,gilt,Duroc
+GH-024,weaner,GH-009,05/05/2026,27,Boar,boar,Local
+GH-025,weaner,GH-009,20/12/2025,103,Barrow,barrow,Landrace
+GH-026,finisher,GH-004,09/11/2025,126,Boar,boar,Mixed Breed
+GH-027,weaner,,14/04/2026,47,Boar,boar,Landrace
+GH-028,finisher,,11/01/2026,96,Gilt,gilt,Landrace
+GH-029,finisher,,31/01/2026,87,Boar,boar,Local
+GH-030,finisher,GH-004,13/03/2026,63,Gilt,gilt,Mixed Breed
+GH-031,grower,,21/11/2025,126,Boar,boar,Landrace
+GH-032,grower,GH-008,26/02/2026,69,Gilt,gilt,Large White
+GH-033,piglet,GH-010,24/05/2026,22,Barrow,barrow,Large White
+GH-034,grower,GH-010,08/03/2026,69,Gilt,gilt,Landrace
+GH-035,weaner,,25/04/2026,39,Gilt,gilt,Large White
+GH-036,grower,GH-009,22/03/2026,62,Gilt,gilt,Local
+GH-037,grower,GH-004,30/03/2026,51,Barrow,barrow,Local
+GH-038,finisher,GH-008,06/10/2025,151,Gilt,gilt,Large White
+GH-039,weaner,GH-008,01/05/2026,42,Boar,boar,Landrace
+GH-040,grower,GH-009,24/03/2026,55,Gilt,gilt,Landrace
+GH-041,grower,,22/02/2026,72,Gilt,gilt,Mixed Breed
+GH-042,weaner,GH-005,17/05/2026,24,Gilt,gilt,Mixed Breed
+GH-043,piglet,GH-005,29/05/2026,22,Boar,boar,Mixed Breed
+GH-044,finisher,,14/11/2025,132,Gilt,gilt,Local
+GH-045,grower,GH-008,24/03/2026,53,Barrow,barrow,Mixed Breed
+GH-046,grower,,08/03/2026,59,Boar,boar,Local
+GH-047,finisher,GH-005,25/10/2025,136,Boar,boar,Landrace
+GH-048,finisher,GH-004,22/04/2026,40,Gilt,gilt,Mixed Breed
+GH-049,weaner,GH-007,09/04/2026,50,Boar,boar,Large White
+GH-050,finisher,GH-004,07/12/2025,111,Barrow,barrow,Duroc
+GH-051,grower,,11/11/2025,123,Boar,boar,Large White
+GH-052,finisher,GH-007,14/12/2025,112,Gilt,gilt,Local
+GH-053,finisher,GH-007,14/10/2025,148,Boar,boar,Duroc
+GH-054,finisher,,08/02/2026,77,Gilt,gilt,Mixed Breed
+GH-055,weaner,GH-004,07/05/2026,33,Gilt,gilt,Local
+GH-056,grower,,30/03/2026,55,Barrow,barrow,Local
+GH-057,finisher,,06/09/2025,162,Boar,boar,Large White
+GH-058,grower,,25/02/2026,71,Gilt,gilt,Duroc
+GH-059,piglet,,06/10/2025,145,Barrow,barrow,Duroc
+GH-060,finisher,GH-010,20/10/2025,144,Gilt,gilt,Landrace

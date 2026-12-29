@@ -612,10 +612,23 @@ export function classesOfRecord(
   toCastrated: (raw: string) => boolean | undefined,
 ): ClassReading {
   const sexRaw = effectiveCell(rec, mapping.fields.sex);
-  const sex = toSex(sexRaw);
   const castratedRaw = effectiveCell(rec, mapping.fields.castrated);
-  const meaning = castratedRaw && !isFemale(sex) ? toCastrated(castratedRaw) : undefined;
-  return readClasses(rec, mapping, sexRaw, sex, meaning);
+  const meaning = castratedRaw && !isFemale(effectiveSex(rec, mapping, toSex)) ? toCastrated(castratedRaw) : undefined;
+  return readClasses(rec, mapping, sexRaw, toSex(sexRaw), meaning);
+}
+
+/**
+ * The sex of a record as the importer will read it: the sex cell translated through `sexValues`, or, when that
+ * cell is blank (or there is no sex column), the sex a sex class implies ("Sow" = FEMALE). "" when nothing says.
+ * Everything that asks "is this pig female?" (the castrated column is ignored for females) must use this, so
+ * a file with only a sex-class column treats its sows like a file with a Sex column does.
+ * Python: `file_sex or implied_sex_from_classes or ""`
+ */
+export function effectiveSex(rec: Record<string, unknown>, mapping: ImportMapping, toSex: (raw: string) => string): string {
+  const fromFile = toSex(effectiveCell(rec, mapping.fields.sex));
+  if (fromFile) return fromFile;
+  if (!CLASSIFICATION_COLUMNS.some((f) => hasValueSource(mapping.fields[f]))) return "";
+  return readClasses(rec, mapping, "", "", undefined).impliedSex ?? "";
 }
 
 // ---------------------------------------------------------------------------
@@ -695,10 +708,11 @@ export function applyMapping(records: Record<string, unknown>[], mapping: Import
 
     // ---- castrated: only meaningful for males
     // Castrated only matters for males; sows are routinely marked "n/a" or "-" and must not fail for it.
+    // "Female" here includes a sow/gilt known only from a class column (effectiveSex).
     let castrated = "";
     const castratedRaw = cell("castrated");
     let castratedMeaning: boolean | undefined;
-    if (castratedRaw && !isFemale(sex)) {
+    if (castratedRaw && !isFemale(effectiveSex(rec, mapping, toSex))) {
       castratedMeaning = toCastrated(castratedRaw);
       // `=== undefined` = "the resolver had no answer" (Python: `is None`)
       if (castratedMeaning === undefined) rowIssues.push({ field: "castrated", message: `"${castratedRaw}" is not yes or no` });

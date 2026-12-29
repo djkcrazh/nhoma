@@ -78,8 +78,10 @@ def format_report(arm_name: str, by_mode: dict[str, list[CaseResult]], split: st
 
     L += ["## 3. By category", "", "| category | files | columns right | silent-mistake files | perfect (flagged-only human) | actions / file (diligent human) |",
           "|---|---|---|---|---|---|"]
-    for cat in ("ghana", "stress", "inject"):
+    for cat in ("ghana", "stress", "inject", "classed"):
         g, d = [r for r in sup if r.category == cat], [r for r in dil if r.category == cat]
+        if not g:
+            continue                                   # e.g. a report on the older categories only
         L.append(f"| {cat} | {len(g)} | {_pct(*_fields(g))} | {_pct(sum(bool(r.silent_errors) for r in g), len(g))} | "
                  f"{_pct(sum(r.perfect for r in g), len(g))} | {_mean_actions(d)} |")
 
@@ -114,9 +116,58 @@ def format_report(arm_name: str, by_mode: dict[str, list[CaseResult]], split: st
         L.append(f"| {r.case_id} | {'stuck' if r.stuck else 'wrong pigs imported'} | {r.rows_exact}/{r.rows_total} | {', '.join(r.silent_errors) or '-'} |")
     if not bad:
         L.append("| (none) | | | |")
+    L += _class_section(sup, dil)
     if stats:
         L += _cost_section(stats)
     return "\n".join(L) + "\n"
+
+
+# The three class columns and the file features of the "classed" category, for the section below.
+_CLASS_FIELDS = ("ageClassification", "genderClassification", "classification")
+_CLASS_FEATURES = [("class:age", "age class only"), ("class:gender", "sex class only"), ("class:general", "one mixed class column"),
+                   ("class:both", "age + sex class columns"), ("class:no_sex_column", "no Sex column (sex comes from the class)"),
+                   ("class:farm_words", "farm-specific words (Sucker, Porker ...)"), ("class:contradicts_dob", "age cells contradict the birth date"),
+                   ("class:plural", "plural words"), ("class:case_lower", "lower-case words"), ("class:case_upper", "UPPER-CASE words"),
+                   ("class:case_mixed", "mixed capitalisation")]
+
+
+def _class_section(sup: list[CaseResult], dil: list[CaseResult]) -> list[str]:
+    """Rows for the class columns. Only the 'classed' files have them, so older-only reports skip this section."""
+    classed = [r for r in sup if r.category == "classed"]
+    if not classed:
+        return []
+    cols_ok = cols_n = unseen_ok = unseen_n = seen_ok = seen_n = 0
+    for r in classed:
+        for f in _CLASS_FIELDS:
+            outcome = r.fields.get(f)
+            if outcome is None or outcome == "invented":
+                continue
+            cols_n += 1
+            cols_ok += outcome == "ok"
+            if f in r.unseen_fields:
+                unseen_n += 1
+                unseen_ok += outcome == "ok"
+            else:
+                seen_n += 1
+                seen_ok += outcome == "ok"
+    invented = sum(r.fields.get(f) == "invented" for r in sup for f in _CLASS_FIELDS)
+    words = [r for r in classed if "classValues" in r.transforms]
+    contra = [r for r in classed if "ageMismatchWarning" in r.transforms]
+    L = ["", "## 10. Class columns (the `classed` files)", "",
+         "| measure | value |", "|---|---|",
+         f"| class columns mapped correctly | {_pct(cols_ok, cols_n)} ({cols_n} columns in {len(classed)} files) |",
+         f"|  ...with a header the proposer was taught (SEEN) | {_pct(seen_ok, seen_n)} ({seen_n}) |",
+         f"|  ...with a header it was NOT taught (UNSEEN) | {_pct(unseen_ok, unseen_n)} ({unseen_n}) |",
+         f"| class columns invented in a file that has none, or in the wrong family (all files) | {invented} |",
+         f"| files whose class words are all read as the importer would need ({len(words)} files where the column was found) | {_pct(sum(r.transforms['classValues'] == 'ok' for r in words), len(words))} |",
+         f"| files with age cells that contradict the birth date where the app WARNED | {_pct(sum(r.transforms['ageMismatchWarning'] == 'ok' for r in contra), len(contra))} of {len(contra)} |",
+         f"| classed files with at least one SILENT mistake | {_pct(sum(bool(r.silent_errors) for r in classed), len(classed))} |",
+         "", "| feature | files | columns right | perfect (flagged-only human) | actions / file (diligent human) |", "|---|---|---|---|---|"]
+    for tag, label in _CLASS_FEATURES:
+        g, d = [r for r in classed if tag in r.tags], [r for r in dil if r.category == "classed" and tag in r.tags]
+        if g:
+            L.append(f"| {label} | {len(g)} | {_pct(*_fields(g))} | {_pct(sum(r.perfect for r in g), len(g))} | {_mean_actions(d)} |")
+    return L
 
 
 def _cost_section(stats: list) -> list[str]:

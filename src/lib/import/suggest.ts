@@ -30,6 +30,7 @@ import {
   DATE_FORMATS,
   castratedResolver,
   classesOfRecord,
+  effectiveSex,
   dateOrderAlternative,
   defaultMapping,
   effectiveCell,
@@ -356,7 +357,7 @@ function analyze(mapping: ImportMapping, records: Record<string, unknown>[], hea
   if (castratedSource) {
     for (const rec of records) {
       const v = readCell(rec, castratedSource);
-      if (!v || isFemale(toSex(readCell(rec, sexSource)))) continue; // sows are routinely "n/a"
+      if (!v || isFemale(effectiveSex(rec, mapping, toSex))) continue; // sows are routinely "n/a"
       castratedTotal++;
       if (toCastrated(v) === undefined) {
         unknownCastratedRows++;
@@ -637,12 +638,11 @@ export function suggestMapping(
   // 3. Castrated vocabulary, for rows where it matters (not sows).
   const toSex = sexResolver(mapping);
   const castratedSource = mapping.fields.castrated?.source;
-  const sexSource = mapping.fields.sex?.source;
   const knownCastrated: [string, boolean][] = [];
   if (castratedSource) {
     for (const rec of sample) {
       const value = readCell(rec, castratedSource);
-      if (!value || isFemale(toSex(readCell(rec, sexSource)))) continue;
+      if (!value || isFemale(effectiveSex(rec, mapping, toSex))) continue;
       const meaning = CASTRATED_VOCAB.get(normalizeKey(value));
       if (meaning !== undefined && !knownCastrated.some(([k]) => k === value)) knownCastrated.push([value, meaning]);
     }

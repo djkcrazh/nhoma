@@ -78,7 +78,7 @@ def _weight(rng: random.Random, age_days: int, breeder: bool) -> float:
     return round(max(1.5, min(280.0, kg)), 1)
 
 
-def make_pigs(rng: random.Random, n: int, tag_prefix: str, tag_width: int, tag_start: int = 1) -> list[Pig]:
+def make_pigs(rng: random.Random, n: int, tag_prefix: str, tag_width: int, tag_start: int = 1, max_offspring_age: int = 540) -> list[Pig]:
     """Make `n` pigs: a breeding herd first (sows and boars), then their offspring.
 
     Parents are always pigs that appear EARLIER in the same list, so a file never refers to a
@@ -127,7 +127,7 @@ def make_pigs(rng: random.Random, n: int, tag_prefix: str, tag_width: int, tag_s
     # --- offspring: 1 to 18 months old
     for i in range(n_breeders, n):
         male = rng.random() < 0.5
-        age = rng.randint(30, 540)
+        age = rng.randint(30, max_offspring_age)       # the default (540) keeps every older file exactly as it was
         born = REFERENCE_DAY - datetime.timedelta(days=age)
         barrow = male and rng.random() < 0.5            # about half the young males are castrated
         pigs.append(Pig(

@@ -25,6 +25,7 @@ import {
   castratedResolver,
   dateOrderAlternative,
   effectiveCell,
+  effectiveSex,
   hasValueSource,
   isAmbiguousNumber,
   isFemale,
@@ -201,10 +202,10 @@ export function ImportMappingStep({
     const distinct = new Set<string>();
     for (const r of records) {
       const v = readCell(r, castratedSource);
-      if (v && !isFemale(toSex(readCell(r, sexSource)))) distinct.add(v);
+      if (v && !isFemale(effectiveSex(r, mapping, toSex))) distinct.add(v);
     }
     return [...distinct].sort((a, b) => Number(toCastrated(b) === undefined) - Number(toCastrated(a) === undefined)).slice(0, MAX_VALUES_SHOWN);
-  }, [records, castratedSource, sexSource, mapping]);
+  }, [records, castratedSource, mapping]);
 
   // Dates that read differently day-first vs month-first make the best examples for the confirmation.
   const orderExamples = useMemo(() => {

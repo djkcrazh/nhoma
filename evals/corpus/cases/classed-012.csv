@@ -1,0 +1,44 @@
+﻿Dam,Pig #,Gender Classification,Birth Date,Breed Type,Wt (kg)
+,NP-001,Stud,08/08/2024,Local,200
+,NP-002,Stud,20/05/2024,Duroc,173
+,NP-003,Sow,08/04/2024,Local,216
+,NP-004,Sow,30/04/2024,Landrace,224
+,NP-005,Sow,08/07/2023,Local,257
+,NP-006,Sow,10/11/2024,Mixed Breed,230
+,NP-007,Sow,06/10/2023,Large White,152
+,NP-008,Maiden,30/04/2026,Local,35
+,NP-009,Stud,15/09/2025,Mixed Breed,156
+NP-007,NP-010,Stud,11/12/2025,Large White,115
+NP-004,NP-011,Maiden,08/04/2026,Large White,52
+NP-004,NP-012,Maiden,11/05/2026,Landrace,32
+,NP-013,Maiden,28/02/2026,Mixed Breed,68
+NP-006,NP-014,Maiden,21/11/2025,Landrace,120
+,NP-015,Barrow,07/01/2026,Duroc,100
+,NP-016,Maiden,19/10/2025,Large White,145
+,NP-017,Maiden,29/10/2025,Landrace,140
+NP-004,NP-018,Stud,01/01/2026,Local,97
+NP-003,NP-019,Maiden,24/02/2026,Landrace,78
+NP-003,NP-020,Barrow,21/03/2026,Local,59
+NP-005,NP-021,Maiden,22/11/2025,Landrace,123
+,NP-022,Barrow,15/10/2025,Duroc,142
+NP-006,NP-023,Maiden,01/01/2026,Mixed Breed,100
+NP-007,NP-024,Maiden,17/03/2026,Landrace,66
+NP-004,NP-025,Maiden,21/02/2026,Local,80
+NP-007,NP-026,Barrow,13/09/2025,Landrace,162
+,NP-027,Barrow,10/12/2025,Mixed Breed,117
+NP-003,NP-028,Stud,24/04/2026,Duroc,45
+NP-005,NP-029,Barrow,15/09/2025,Mixed Breed,160
+NP-006,NP-030,Maiden,13/05/2026,Local,32
+NP-005,NP-031,Maiden,17/04/2026,Mixed Breed,37
+,NP-032,Maiden,04/10/2025,Landrace,150
+NP-005,NP-033,Stud,12/04/2026,Local,48
+NP-007,NP-034,Barrow,15/11/2025,Mixed Breed,120
+,NP-035,Maiden,13/05/2026,Local,28
+NP-007,NP-036,Stud,02/11/2025,Large White,129
+,NP-037,Barrow,09/11/2025,Duroc,129
+NP-003,NP-038,Maiden,26/10/2025,Duroc,133
+NP-004,NP-039,Stud,25/11/2025,Landrace,125
+NP-003,NP-040,Stud,11/01/2026,Large White,92
+,NP-041,Maiden,14/02/2026,Landrace,75
+NP-007,NP-042,Stud,24/09/2025,Local,153
+NP-007,NP-043,Maiden,23/04/2026,Mixed Breed,33

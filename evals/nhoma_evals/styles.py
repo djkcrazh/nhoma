@@ -19,6 +19,7 @@ import io
 import random
 from dataclasses import dataclass, field, replace
 
+from .class_words import ClassSpec
 from .pigs import BREEDS, Pig
 
 LB_PER_KG_FACTOR = 0.45359237  # 1 lb = 0.45359237 kg (same constant the importer uses)
@@ -47,6 +48,10 @@ SEEN_HEADERS: dict[str, list[str]] = {
     "fatherTagId": ["Sire", "Father"],
     "castrated": ["Castrated", "Neutered"],
     "notes": ["Remarks", "Notes", "Comments"],
+    # The three class columns (only the "classed" files use them). ASSUMPTION: the names are my guesses.
+    "ageClassification": ["Age Class", "Age Group", "Growth Stage", "Stage", "Age Classification"],
+    "genderClassification": ["Sex Class", "Gender Class", "Gender Classification"],
+    "classification": ["Class", "Classification", "Category", "Pig Type"],
 }
 UNSEEN_HEADERS: dict[str, list[str]] = {
     "tagId": ["Ear Tag No.", "Pig Tag", "Pig #", "Animal Tag", "Pig Ref"],
@@ -59,6 +64,9 @@ UNSEEN_HEADERS: dict[str, list[str]] = {
     "fatherTagId": ["Sire No", "Sire ID", "Father's Tag"],
     "castrated": ["Castration", "Cast.", "Barrow?"],
     "notes": ["Observation", "Health Notes", "Remarks/Comments"],
+    "ageClassification": ["Age Bracket", "Growth Phase", "Pig Age Group", "Age Cat."],
+    "genderClassification": ["Sex Category", "Sow/Boar Class", "Breeding Class", "Sex Type"],
+    "classification": ["Pig Class", "Herd Category", "Pig Category", "Class (Age/Sex)"],
 }
 # Extra columns that are NOT pig fields. A good importer must leave them alone. The last six are
 # DECOYS: they sound like real fields (a weight, a breed, a date) but are different things, so a
@@ -149,7 +157,7 @@ CASTRATED_WORD_SETS: dict[str, dict[bool, str]] = {
 class Style:
     """Every choice that makes one farm's file different from another's."""
 
-    category: str                        # "ghana", "stress" or "inject"
+    category: str                        # "ghana", "stress", "inject" or "classed"
     n_pigs: int
     tag_prefix: str
     tag_width: int
@@ -172,6 +180,7 @@ class Style:
     title_row: bool
     shuffle_rows: bool
     tags: list[str] = field(default_factory=list)   # labels for slicing the results ("lb", "bom", ...)
+    class_spec: ClassSpec | None = None             # the "classed" category only: truth about the class columns (None = none)
 
     @property
     def gap_reasons(self) -> list[str]:
@@ -397,7 +406,10 @@ def render(pigs: list[Pig], style: Style, rng: random.Random) -> tuple[bytes, li
             "castrated": cast_words[bool(pig.castrated)] if pig.sex == "MALE" else style.female_castrated_text,
             "notes": pig.notes,
         }
-        row = [cells[c] if not c.startswith("junk:") else _junk_value(c[5:], i, pig, style, rng) for c in style.columns]
+        spec = style.class_spec
+        if spec:                                       # the "classed" files only: the class cells were decided beforehand (classed.py)
+            cells.update(spec.cells[pig.tag])
+        row =[cells[c] if not c.startswith("junk:") else _junk_value(c[5:], i, pig, style, rng) for c in style.columns]
         if style.ragged_rows and rng.random() < 0.12:
             row += ["extra", "cells"]                 # more cells than headers
         writer.writerow(row)
@@ -409,7 +421,9 @@ def render(pigs: list[Pig], style: Style, rng: random.Random) -> tuple[bytes, li
             weight_kg=weight_truth if has("weightKg") else None,
             mother=pig.mother if has("motherTagId") else None,
             father=pig.father if has("fatherTagId") else None,
-            castrated=pig.castrated if has("castrated") else None,
+            # A sex class on the row (Boar, Barrow) tells the importer whether the pig is castrated even when
+            # the file has no Castrated column, so the true pig carries that answer too.
+            castrated=pig.castrated if has("castrated") or (spec and pig.tag in spec.shows_sex_class) else None,
             notes=pig.notes if has("notes") else "",
             breed=pig.breed if has("breed") else style.default_breed,
         ))
@@ -439,7 +453,7 @@ def truth_mapping(style: Style) -> dict:
 
     sex_values = {word: SEX_OF_ROLE[role] for role, word in SEX_WORD_SETS[style.sex_set].items()}
     cast_values = {word: flag for flag, word in CASTRATED_WORD_SETS[style.castrated_set].items() if word}
-    return {
+    mapping = {
         "version": 1,
         "fields": fields,
         "transforms": {
@@ -454,6 +468,12 @@ def truth_mapping(style: Style) -> dict:
             "castratedValues": cast_values,
         },
     }
+    if style.class_spec:                       # the "classed" files only; every older answer key stays byte for byte as it was
+        for f in ("ageClassification", "genderClassification", "classification"):
+            if f in style.columns:
+                fields[f] = {"source": style.headers[f]}
+        mapping["transforms"]["classValues"] = dict(style.class_spec.class_values)
+    return mapping
 
 
 def used_sex_words(style: Style) -> dict[str, str]:

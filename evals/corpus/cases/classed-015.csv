@@ -1,0 +1,45 @@
+Animal Tag,Remarks,Dam,Colour,Pig Type,Weight (kg),Born On,Sex,Pig Breed
+NP-001,sow’s first litter,,White,stud,191,05/04/2024,M,Local
+NP-002,,,White,finisher,199,23/10/2024,M,Large White
+NP-003,to be sold,,2,sow,226,28/12/2023,F,Duroc
+NP-004,weaned at 28 days,,Black,sow,162,09/08/2024,F,Local
+NP-005,,,3,sow,170,10/02/2024,F,Duroc
+NP-006,,,White,finisher,214,15/05/2024,F,Duroc
+NP-007,,,Black,finisher,182,12/12/2023,F,Mixed Breed
+NP-008,,,A,finisher,117,09/12/2025,F,Large White
+NP-009,weaned at 28 days,,White,stud,119,02/12/2025,M,Local
+NP-010,sick – treated,NP-003,Black,stud,150,25/09/2025,M,Mixed Breed
+NP-011,sick – treated,NP-004,2,finisher,139,18/10/2025,M,Large White
+NP-012,sick – treated,,White,finisher,94,10/01/2026,M,Mixed Breed
+NP-013,sick – treated,,White,stud,151,16/10/2025,M,Large White
+NP-014,good mother,,White,grower,59,27/03/2026,F,Local
+NP-015,pen 3,NP-007,3,gilt,70,24/02/2026,F,Duroc
+NP-016,,,A,stud,93,13/01/2026,M,Duroc
+NP-017,weaned at 28 days,,A,finisher,90,19/01/2026,M,Local
+NP-018,pen 3,,A,grower,62,13/03/2026,M,Local
+NP-019,to be sold,NP-003,White,gilt,140,22/10/2025,F,Local
+NP-020,to be sold,NP-005,White,finisher,137,01/11/2025,M,Landrace
+NP-021,vaccinated,,1,finisher,92,14/01/2026,M,Duroc
+NP-022,,NP-005,Black,stag,102,20/12/2025,M,Mixed Breed
+NP-023,pen 3,NP-003,Black,finisher,88,24/01/2026,F,Local
+NP-024,to be sold,,2,stud,99,08/01/2026,M,Local
+NP-025,pen 3,NP-004,2,finisher,161,16/09/2025,M,Local
+NP-026,sow’s first litter,,2,gilt,27,17/05/2026,F,Large White
+NP-027,,NP-005,2,weaner,48,08/04/2026,M,Duroc
+NP-028,weaned at 28 days,NP-006,2,gilt,104,25/12/2025,F,Mixed Breed
+NP-029,sick – treated,NP-006,A,gilt,106,28/12/2025,F,Landrace
+NP-030,good mother,NP-007,2,finisher,84,28/01/2026,F,Large White
+NP-031,pen 3,NP-006,3,stag,115,16/12/2025,M,Large White
+NP-032,good mother,NP-006,Black,gilt,34,05/05/2026,F,Landrace
+NP-033,good mother,NP-005,3,weaner,44,13/04/2026,F,Landrace
+NP-034,,NP-005,2,finisher,144,20/10/2025,M,Local
+NP-035,to be sold,,1,stag,153,25/09/2025,M,Duroc
+NP-036,,NP-006,3,stag,157,13/09/2025,M,Large White
+NP-037,,NP-004,A,gilt,110,10/12/2025,F,Mixed Breed
+NP-038,,,A,finisher,160,09/09/2025,M,Duroc
+NP-039,to be sold,NP-006,Black,finisher,106,18/12/2025,M,Duroc
+NP-040,sow’s first litter,,A,stud,98,14/01/2026,M,Large White
+NP-041,good mother,NP-007,A,stag,37,06/05/2026,M,Landrace
+NP-042,,NP-007,White,gilt,160,25/09/2025,F,Local
+NP-043,vaccinated,,Black,gilt,155,25/09/2025,F,Mixed Breed
+NP-044,pen 3,NP-004,Black,finisher,170,04/09/2025,F,Landrace
