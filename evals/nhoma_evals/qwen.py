@@ -51,9 +51,9 @@ FIELD_GUIDE: list[tuple[str, str]] = [
     ("castrated", "Whether a male pig has been castrated (yes/no, Y/N, ticks...)."),
     ("notes", "Free-text remarks or comments about the pig."),
     # The three CLASS columns: what a farm CALLS a pig. They are not the plain Sex column.
-    ("ageClassification", "A column naming each pig's AGE CLASS (young to old): piglet = still suckling, weaner = just weaned, grower = growing, finisher = fattening for market. Headers such as Age Class, Age Group, Growth Stage. Not a date and not a number of days."),
-    ("genderClassification", "A column naming each pig's SEX CLASS: boar = uncastrated male, sow = female that has had piglets, gilt = young female not yet bred, barrow = castrated male. Headers such as Sex Class or Class. If the column's header just says Sex or Gender, it is sex, not this."),
-    ("classification", "ONE column that mixes both kinds: some rows name an age class (piglet, weaner, grower, finisher), other rows a sex class (boar, sow, gilt, barrow), one class per row. Headers such as Class, Category, Pig Type."),
+    ("ageClassification", "A column in which EVERY row names an AGE CLASS (young to old): piglet = still suckling, weaner = just weaned, grower = growing, finisher = fattening for market. Headers such as Age Class, Age Group, Growth Stage. Not a date and not a number of days. If some rows hold sex-class words instead, it is `classification`."),
+    ("genderClassification", "A column in which EVERY row names a SEX CLASS: boar = uncastrated male, sow = female that has had piglets, gilt = young female not yet bred, barrow = castrated male. Use it when the header talks about a class, category, type or group (Sex Class, Sex Type, Breeding Class). If the header is just a sex or gender label (Sex, Gender, Pig Sex, M/F), the column is `sex`, even when it holds Sow and Boar."),
+    ("classification", "ONE column that MIXES both kinds: some rows name an age class (piglet, weaner, grower, finisher), other rows a sex class (boar, sow, gilt, barrow), one class per row. Headers such as Class, Category, Pig Type. Choose this whenever one column holds words of both kinds, never ageClassification or genderClassification."),
 ]
 FIELDS = [name for name, _ in FIELD_GUIDE]
 
