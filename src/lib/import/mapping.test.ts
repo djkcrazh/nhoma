@@ -80,7 +80,10 @@ describe("date order confirmation", () => {
     expect(dateOrderAlternative("dd/MM/yyyy")).toBe("MM/dd/yyyy");
     expect(dateOrderAlternative("MM/dd/yyyy")).toBe("dd/MM/yyyy");
     expect(dateOrderAlternative("dd.MM.yyyy")).toBe("MM.dd.yyyy");
-    for (const f of ["iso", "yyyy/MM/dd", "yyyy年M月d日"] as const) {
+    expect(dateOrderAlternative("dd-MM-yyyy")).toBe("MM-dd-yyyy");
+    expect(dateOrderAlternative("MM/dd/yy")).toBe("dd/MM/yy");
+    // A spelled-out month leaves nothing in doubt, so these never need a person to confirm the order.
+    for (const f of ["iso", "yyyy/MM/dd", "yyyy年M月d日", "dd-MMM-yy", "d MMM yyyy"] as const) {
       expect(dateOrderAlternative(f)).toBeNull();
       expect(isDateOrderSensitive(f)).toBe(false);
     }
@@ -98,7 +101,14 @@ describe("date order confirmation", () => {
   });
 
   it("never asks for ISO, year-first or Chinese dates", () => {
-    for (const f of ["iso", "yyyy/MM/dd", "yyyy年M月d日"] as const) expect(needsDateOrderConfirmation(withDates(f, false))).toBe(false);
+    for (const f of ["iso", "yyyy/MM/dd", "yyyy年M月d日", "dd-MMM-yy", "d MMM yyyy"] as const) {
+      expect(needsDateOrderConfirmation(withDates(f, false))).toBe(false);
+    }
+  });
+
+  it("asks for the order of a two-digit-year date like 03/04/24", () => {
+    expect(needsDateOrderConfirmation(withDates("dd/MM/yy", false))).toBe(true);
+    expect(needsDateOrderConfirmation(withDates("dd-MM-yyyy", false))).toBe(true);
   });
 
   it("does not ask when the file has no date column mapped", () => {
@@ -141,8 +151,39 @@ describe("parseDate", () => {
   it("rejects impossible calendar dates and wrong shapes", () => {
     expect(parseDate("31/02/2026", "dd/MM/yyyy")).toBeNull();
     expect(parseDate("13/01/2026", "MM/dd/yyyy")).toBeNull(); // month 13
-    expect(parseDate("15/01/26", "dd/MM/yyyy")).toBeNull(); // two-digit year unsupported
+    expect(parseDate("15/01/26", "dd/MM/yyyy")).toBeNull(); // a four-digit-year style does not accept two digits
+    expect(parseDate("15/01/2026", "dd/MM/yy")).toBeNull(); // ...and the reverse
     expect(parseDate("hello", "iso")).toBeNull();
+  });
+
+  it("reads dashes and two-digit years, in both orders", () => {
+    expect(parseDate("03-04-2024", "dd-MM-yyyy")).toBe("2024-04-03");
+    expect(parseDate("03-04-2024", "MM-dd-yyyy")).toBe("2024-03-04");
+    expect(parseDate("03/04/24", "dd/MM/yy")).toBe("2024-04-03"); // the weekly report's style
+    expect(parseDate("03/04/24", "MM/dd/yy")).toBe("2024-03-04");
+    expect(parseDate("1/6/26", "dd/MM/yy")).toBe("2026-06-01");
+  });
+
+  it("reads a two-digit year as 20yy, so an old-looking year lands in the future where the importer rejects it", () => {
+    expect(parseDate("01/01/00", "dd/MM/yy")).toBe("2000-01-01");
+    expect(parseDate("01/01/99", "dd/MM/yy")).toBe("2099-01-01");
+  });
+
+  it("reads English month names", () => {
+    expect(parseDate("03-Apr-24", "dd-MMM-yy")).toBe("2024-04-03");
+    expect(parseDate("3-apr-24", "dd-MMM-yy")).toBe("2024-04-03"); // case and a one-digit day do not matter
+    expect(parseDate("3 Apr 2024", "d MMM yyyy")).toBe("2024-04-03");
+    expect(parseDate("12 September 2025", "d MMM yyyy")).toBe("2025-09-12");
+    expect(parseDate("12 Sept 2025", "d MMM yyyy")).toBe("2025-09-12");
+    expect(parseDate("1 May 2025", "d MMM yyyy")).toBe("2025-05-01");
+  });
+
+  it("rejects an unknown month word, an impossible day and a wrong shape", () => {
+    expect(parseDate("3 Foo 2024", "d MMM yyyy")).toBeNull();
+    expect(parseDate("31 Apr 2024", "d MMM yyyy")).toBeNull();
+    expect(parseDate("3 Apr 24", "d MMM yyyy")).toBeNull();
+    expect(parseDate("03/04/24", "dd-MMM-yy")).toBeNull();
+    expect(parseDate("30-02-2024", "dd-MM-yyyy")).toBeNull();
   });
 });
 
@@ -415,36 +456,23 @@ describe("applyMapping", () => {
 import { readDate, readWeight, flagValue, lifecycleOf, DATE_FORMATS, DATE_FIELDS } from "./mapping";
 
 describe("two-digit years", () => {
-  const now = new Date("2026-12-29T12:00:00Z");
-
-  it("reads dd/MM/yy and MM/dd/yy, with dots and dashes too", () => {
-    expect(parseDate("15/01/24", "dd/MM/yy", now)).toBe("2024-01-15");
-    expect(parseDate("01/15/24", "MM/dd/yy", now)).toBe("2024-01-15");
-    expect(parseDate("15.01.24", "dd.MM.yy", now)).toBe("2024-01-15");
-    expect(parseDate("01.15.24", "MM.dd.yy", now)).toBe("2024-01-15");
-    expect(parseDate("15-01-24", "dd-MM-yy", now)).toBe("2024-01-15");
-    expect(parseDate("01-15-24", "MM-dd-yy", now)).toBe("2024-01-15");
-    expect(parseDate("15-01-2024", "dd-MM-yyyy", now)).toBe("2024-01-15");
+  // Main's rule (PR #7): a two-digit year is 20yy. The other numeric styles stay four-digit only.
+  it("reads dd/MM/yy and MM/dd/yy as 20yy", () => {
+    expect(parseDate("15/01/24", "dd/MM/yy")).toBe("2024-01-15");
+    expect(parseDate("01/15/24", "MM/dd/yy")).toBe("2024-01-15");
+    expect(parseDate("01/06/05", "dd/MM/yy")).toBe("2005-06-01");
+    expect(parseDate("15-01-2024", "dd-MM-yyyy")).toBe("2024-01-15");
   });
 
-  it("pivots: 00-69 are 20xx, 70-99 are 19xx (the 1900s are then refused as before 1990 unless 90-99)", () => {
-    expect(parseDate("01/06/26", "dd/MM/yy", now)).toBe("2026-06-01");
-    expect(parseDate("01/06/05", "dd/MM/yy", now)).toBe("2005-06-01");
-    expect(parseDate("01/06/95", "dd/MM/yy", now)).toBe("1995-06-01");
-    expect(readDate("01/06/75", "dd/MM/yy", now)).toEqual({ ok: false, problem: "beforeMinYear" });
-  });
-
-  it("moves a result in the future back 100 years instead of accepting a pig born next year", () => {
-    expect(readDate("01/06/27", "dd/MM/yy", now)).toEqual({ ok: false, problem: "beforeMinYear" }); // 2027 -> 1927
-    expect(readDate("01/06/69", "dd/MM/yy", now)).toEqual({ ok: false, problem: "beforeMinYear" });
-    expect(parseDate("29/12/26", "dd/MM/yy", now)).toBe("2026-12-29"); // today is fine
+  it("reads a year like 98 as 2098: the validator then refuses it as a future date, so a person is told", () => {
+    expect(readDate("01/06/98", "dd/MM/yy")).toEqual({ ok: true, iso: "2098-06-01" });
   });
 
   it("is day/month ambiguous exactly like the four-digit formats, so a person must confirm", () => {
     expect(dateOrderAlternative("dd/MM/yy")).toBe("MM/dd/yy");
-    expect(dateOrderAlternative("MM-dd-yy")).toBe("dd-MM-yy");
+    expect(dateOrderAlternative("MM/dd/yy")).toBe("dd/MM/yy");
     expect(dateOrderAlternative("dd-MM-yyyy")).toBe("MM-dd-yyyy");
-    for (const f of ["dd/MM/yy", "MM/dd/yy", "dd.MM.yy", "dd-MM-yy"] as const) {
+    for (const f of ["dd/MM/yy", "MM/dd/yy"] as const) {
       const m: ImportMapping = { ...defaultMapping(), transforms: { ...defaultMapping().transforms, dateFormat: f } };
       expect(needsDateOrderConfirmation(m)).toBe(true);
       expect(needsDateOrderConfirmation({ ...m, transforms: { ...m.transforms, dateFormatConfirmed: true } })).toBe(false);
@@ -452,7 +480,7 @@ describe("two-digit years", () => {
   });
 
   it("every format has an entry (the mapping screen lists them)", () => {
-    for (const f of DATE_FORMATS) expect(parseDate("x", f, now)).toBeNull();
+    for (const f of DATE_FORMATS) expect(parseDate("x", f)).toBeNull();
   });
 });
 
@@ -468,8 +496,8 @@ describe("strict ISO dates and the earliest year", () => {
   });
 
   it("refuses years before 1990 in every format and says why", () => {
-    expect(readDate("1989-12-31", "iso")).toEqual({ ok: false, problem: "beforeMinYear" });
-    expect(readDate("01/01/1924", "dd/MM/yyyy")).toEqual({ ok: false, problem: "beforeMinYear" });
+    expect(readDate("1989-12-31", "iso")).toMatchObject({ ok: false, problem: "beforeMinYear" });
+    expect(readDate("01/01/1924", "dd/MM/yyyy")).toMatchObject({ ok: false, problem: "beforeMinYear" });
     expect(parseDate("1990-01-01", "iso")).toBe("1990-01-01");
     const rows = applyMapping([{ tagId: "A", breed: "x", sex: "F", dateOfBirth: "1924-01-01" }], defaultMapping());
     expect(rows.issues[0][0].message).toMatch(/before 1990/);

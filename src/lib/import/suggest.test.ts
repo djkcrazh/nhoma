@@ -183,6 +183,27 @@ describe("suggestMapping: dates and the human check", () => {
     expect(kinds(monthFirst.unresolved)).toContain("confirmDateOrder");
   });
 
+  it("detects dashed, two-digit-year and spelled-out-month dates", () => {
+    // The weekly report's style: 01/06/26. A day above 12 rules out month-first, but a person still confirms.
+    const short = withDates(["15/01/26", "03/04/26"]);
+    expect(short.mapping.transforms.dateFormat).toBe("dd/MM/yy");
+    expect(kinds(short.unresolved)).toContain("confirmDateOrder");
+
+    const dashed = withDates(["15-01-2026", "03-04-2026"]);
+    expect(dashed.mapping.transforms.dateFormat).toBe("dd-MM-yyyy");
+    expect(kinds(dashed.unresolved)).toContain("confirmDateOrder");
+
+    // A spelled-out month cannot be misread, so no confirmation is asked.
+    for (const [dates, fmt] of [
+      [["15-Jan-26", "03-Apr-26"], "dd-MMM-yy"],
+      [["15 Jan 2026", "3 Apr 2026"], "d MMM yyyy"],
+    ] as const) {
+      const s = withDates([...dates]);
+      expect(s.mapping.transforms.dateFormat).toBe(fmt);
+      expect(kinds(s.unresolved)).not.toContain("confirmDateOrder");
+    }
+  });
+
   it("asks for dotted dates too", () => {
     const s = withDates(["15.01.2026", "01.02.2026"]);
     expect(s.mapping.transforms.dateFormat).toBe("dd.MM.yyyy");

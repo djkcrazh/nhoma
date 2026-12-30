@@ -56,12 +56,10 @@ export const DATE_FORMATS = [
   "MM.dd.yyyy",
   "dd-MM-yyyy",
   "MM-dd-yyyy",
-  "dd/MM/yy",
+  "dd/MM/yy", // two-digit year: 03/04/24 (the Ningo-Prampram weekly report uses this)
   "MM/dd/yy",
-  "dd.MM.yy",
-  "MM.dd.yy",
-  "dd-MM-yy",
-  "MM-dd-yy",
+  "dd-MMM-yy", // month spelled out: 03-Apr-24
+  "d MMM yyyy", // month spelled out: 3 Apr 2024
   "yyyy/MM/dd",
   "yyyy年M月d日",
 ] as const;
@@ -83,8 +81,6 @@ const DATE_ORDER_PAIRS: readonly (readonly [DateFormat, DateFormat])[] = [
   ["dd.MM.yyyy", "MM.dd.yyyy"],
   ["dd-MM-yyyy", "MM-dd-yyyy"],
   ["dd/MM/yy", "MM/dd/yy"],
-  ["dd.MM.yy", "MM.dd.yy"],
-  ["dd-MM-yy", "MM-dd-yy"],
 ];
 
 /** The same format with day and month swapped, or null when the order is not in doubt (ISO, year-first, CJK). */
@@ -255,16 +251,22 @@ export function needsNumberFormatConfirmation(mapping: ImportMapping, records: R
 // ---------------------------------------------------------------------------
 
 // For each date style: a REGULAR EXPRESSION that matches its shape, and the ORDER of the three
-// captured numbers (d = day, m = month, y = year).
+// captured parts (d = day, m = month, y = year).
 // `/.../` is a regex literal (Python: r"..." with `re`). `(\d{1,2})` captures 1-2 digits.
-// Note the two entries "dd/MM/yyyy" and "MM/dd/yyyy" have the SAME regex but a different order:
+// Note the pairs such as "dd/MM/yyyy" and "MM/dd/yyyy" have the SAME regex but a different order:
 // that is the entire day-vs-month ambiguity in code form.
+// Two optional flags:
+//   monthName: the month part is an English word ("Apr", "April", "Sept") instead of a number.
+//   shortYear: the year has two digits ("24"). We read it as 20yy: every pig on a farm today was
+//              born this century, and a wrong guess (say "98" -> 2098) lands in the future, which
+//              the importer rejects, so a person is told instead of getting a wrong date.
 // `Record<DateFormat, {...}>` = `dict[DateFormat, {...}]`.
+type DatePart = "y" | "d" | "m";
 interface DateShape {
   re: RegExp;
-  order: readonly ["y" | "d" | "m", "y" | "d" | "m", "y" | "d" | "m"];
-  /** The year has two digits ("26"): see pivotTwoDigitYear. */
-  twoDigitYear?: true;
+  order: readonly [DatePart, DatePart, DatePart];
+  monthName?: boolean;
+  shortYear?: boolean;
 }
 const DATE_SHAPES: Record<DateFormat, DateShape> = {
   // YYYY-MM-DD, optionally followed by T or a space and a time (the time is range-checked in readDate).
@@ -279,51 +281,70 @@ const DATE_SHAPES: Record<DateFormat, DateShape> = {
   "MM.dd.yyyy": { re: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/, order: ["m", "d", "y"] },
   "dd-MM-yyyy": { re: /^(\d{1,2})-(\d{1,2})-(\d{4})$/, order: ["d", "m", "y"] },
   "MM-dd-yyyy": { re: /^(\d{1,2})-(\d{1,2})-(\d{4})$/, order: ["m", "d", "y"] },
-  "dd/MM/yy": { re: /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/, order: ["d", "m", "y"], twoDigitYear: true },
-  "MM/dd/yy": { re: /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/, order: ["m", "d", "y"], twoDigitYear: true },
-  "dd.MM.yy": { re: /^(\d{1,2})\.(\d{1,2})\.(\d{2})$/, order: ["d", "m", "y"], twoDigitYear: true },
-  "MM.dd.yy": { re: /^(\d{1,2})\.(\d{1,2})\.(\d{2})$/, order: ["m", "d", "y"], twoDigitYear: true },
-  "dd-MM-yy": { re: /^(\d{1,2})-(\d{1,2})-(\d{2})$/, order: ["d", "m", "y"], twoDigitYear: true },
-  "MM-dd-yy": { re: /^(\d{1,2})-(\d{1,2})-(\d{2})$/, order: ["m", "d", "y"], twoDigitYear: true },
+  "dd/MM/yy": { re: /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/, order: ["d", "m", "y"], shortYear: true },
+  "MM/dd/yy": { re: /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/, order: ["m", "d", "y"], shortYear: true },
+  "dd-MMM-yy": { re: /^(\d{1,2})-([A-Za-z]{3,9})\.?-(\d{2})$/, order: ["d", "m", "y"], monthName: true, shortYear: true },
+  "d MMM yyyy": { re: /^(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})$/, order: ["d", "m", "y"], monthName: true },
   "yyyy/MM/dd": { re: /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/, order: ["y", "m", "d"] },
   "yyyy年M月d日": { re: /^(\d{4})年(\d{1,2})月(\d{1,2})日?$/, order: ["y", "m", "d"] },
 };
 
-/**
- * "26" -> 2026, "95" -> 1995. 00-69 mean 20xx and 70-99 mean 19xx, except that a date that
- * would then fall in the future (a pig cannot be born tomorrow) is moved back 100 years:
- * "01/02/69" is 2069 by the pivot, which is in the future, so it reads as 1969.
- * Such results are normally refused afterwards as older than MIN_IMPORT_YEAR.
- */
-function pivotTwoDigitYear(yy: number, month: number, day: number, now: Date): number {
-  let year = yy < 70 ? 2000 + yy : 1900 + yy;
-  const dayMs = 86_400_000;
-  // One day of slack: the server's UTC day can be a day ahead of the farm's.
-  if (Date.UTC(year, month - 1, day) > now.getTime() + dayMs) year -= 100;
-  return year;
-}
+// English month names -> 1..12. Three-letter forms and full names, plus "sept". Compared in lower case.
+// A Map, not a plain object: `.get()` only sees its own keys, so a word like "constructor" can never
+// pick up a built-in property from Object.prototype.
+// Python: MONTHS = {name: i for i, names in enumerate([("jan", "january"), ...], 1) for name in names}
+const MONTH_NUMBER: ReadonlyMap<string, number> = new Map(
+  [
+    ["jan", "january"],
+    ["feb", "february"],
+    ["mar", "march"],
+    ["apr", "april"],
+    ["may"],
+    ["jun", "june"],
+    ["jul", "july"],
+    ["aug", "august"],
+    ["sep", "sept", "september"],
+    ["oct", "october"],
+    ["nov", "november"],
+    ["dec", "december"],
+  ].flatMap((names, i) => names.map((n) => [n, i + 1] as const)),
+);
 
 /** Why a date cell was refused. */
 export type DateProblem = "format" | "beforeMinYear";
-export type DateReading = { ok: true; iso: string } | { ok: false; problem: DateProblem };
+// "beforeMinYear" still carries the calendar day it read, because parseDate (a pure calendar reader)
+// reports it; only the importer, through readDate, refuses a year before MIN_IMPORT_YEAR.
+export type DateReading =
+  | { ok: true; iso: string }
+  | { ok: false; problem: "format" }
+  | { ok: false; problem: "beforeMinYear"; iso: string };
 
 /**
  * Reads a date in the given style and says WHY when it cannot. A real calendar day, a year from
  * MIN_IMPORT_YEAR on, and (for the ISO style) at most a valid time of day after the day.
+ * A two-digit year is read as 20yy; a wrong guess ("98" -> 2098) lands in the future, which the
+ * importer rejects, so a person is told instead of getting a wrong date.
  */
 // readDate("03/04/2024", "dd/MM/yyyy") -> {ok: true, iso: "2024-04-03"}
 // readDate("03/04/2024", "MM/dd/yyyy") -> {ok: true, iso: "2024-03-04"}      (same text, different answer!)
+// readDate("03/04/24",   "dd/MM/yy")   -> {ok: true, iso: "2024-04-03"}      (two-digit year read as 20yy)
+// readDate("3 Apr 2024", "d MMM yyyy") -> {ok: true, iso: "2024-04-03"}
 // readDate("31/02/2024", "dd/MM/yyyy") -> {ok: false, problem: "format"}     (not a real date)
-// readDate("15/01/24",   "dd/MM/yy")   -> {ok: true, iso: "2024-01-15"}
 // readDate("01/01/1924", "dd/MM/yyyy") -> {ok: false, problem: "beforeMinYear"}
-export function readDate(raw: string, format: DateFormat, now: Date = new Date()): DateReading {
+export function readDate(raw: string, format: DateFormat): DateReading {
   const shape = DATE_SHAPES[format];
   const m = raw.trim().match(shape.re); // `.match(regex)` = `re.fullmatch(...)` here; returns null if no match
   if (!m) return { ok: false, problem: "format" };
   const parts = { y: 0, m: 0, d: 0 };
-  // Put each captured number under its letter. m[1], m[2], m[3] are the first 3 regex groups.
-  shape.order.forEach((k, i) => (parts[k] = Number(m[i + 1])));
-  if (shape.twoDigitYear) parts.y = pivotTwoDigitYear(parts.y, parts.m, parts.d, now);
+  // Put each captured piece under its letter. m[1], m[2], m[3] are the 3 regex groups.
+  // `for (const [i, k] of xs.entries())` = `for i, k in enumerate(shape.order)`.
+  for (const [i, k] of shape.order.entries()) {
+    const text = m[i + 1];
+    // A spelled-out month is looked up by name; everything else is just a number.
+    const value = k === "m" && shape.monthName ? MONTH_NUMBER.get(text.toLowerCase()) : Number(text);
+    if (value === undefined) return { ok: false, problem: "format" }; // an unknown month word such as "Foo"
+    parts[k] = k === "y" && shape.shortYear ? 2000 + value : value;
+  }
   // A time of day after an ISO date must be a real time (25:99 is not).
   if (format === "iso" && m[4] !== undefined) {
     const [hh, mm, ss] = [Number(m[4]), Number(m[5]), m[6] === undefined ? 0 : Number(m[6])];
@@ -334,15 +355,16 @@ export function readDate(raw: string, format: DateFormat, now: Date = new Date()
   const probe = new Date(Date.UTC(parts.y, parts.m - 1, parts.d)); // JS months are 0-11, hence `- 1`
   if (probe.getUTCFullYear() !== parts.y || probe.getUTCMonth() !== parts.m - 1 || probe.getUTCDate() !== parts.d)
     return { ok: false, problem: "format" }; // e.g. 31/02
-  if (parts.y < MIN_IMPORT_YEAR) return { ok: false, problem: "beforeMinYear" };
   const p2 = (n: number) => String(n).padStart(2, "0");
-  return { ok: true, iso: `${String(parts.y).padStart(4, "0")}-${p2(parts.m)}-${p2(parts.d)}` };
+  const iso = `${String(parts.y).padStart(4, "0")}-${p2(parts.m)}-${p2(parts.d)}`;
+  if (parts.y < MIN_IMPORT_YEAR) return { ok: false, problem: "beforeMinYear", iso };
+  return { ok: true, iso };
 }
 
-/** Returns "yyyy-MM-dd" for a real calendar date in the given format, else null. See readDate for the reason. */
-export function parseDate(raw: string, format: DateFormat, now: Date = new Date()): string | null {
-  const r = readDate(raw, format, now);
-  return r.ok ? r.iso : null;
+/** Returns "yyyy-MM-dd" for a real calendar date in the given format, else null. Pure: any real year reads. */
+export function parseDate(raw: string, format: DateFormat): string | null {
+  const r = readDate(raw, format);
+  return r.ok || r.problem === "beforeMinYear" ? r.iso : null;
 }
 
 // 1 pound = 0.45359237 kilograms.
@@ -587,10 +609,9 @@ export interface MappedRows {
 // "Pure" = no database, no network, no randomness, no side effects: the same inputs always give the
 // same outputs. That is exactly what makes it easy to evaluate: call it with a mapping and the
 // records, compare the output with the answer you know is correct.
-export function applyMapping(records: Record<string, unknown>[], mapping: ImportMapping, opts: { now?: Date } = {}): MappedRows {
+export function applyMapping(records: Record<string, unknown>[], mapping: ImportMapping): MappedRows {
   const toSex = sexResolver(mapping); // functions that translate sex / castrated words
   const toCastrated = castratedResolver(mapping);
-  const now = opts.now ?? new Date();
   const { dateFormat, weightUnit, numberFormat } = mapping.transforms;
 
   const rows: ImportRow[] = [];
@@ -606,7 +627,7 @@ export function applyMapping(records: Record<string, unknown>[], mapping: Import
     const readDay = (field: (typeof DATE_FIELDS)[number], blankPlaceholders: boolean): string => {
       const raw = cell(field);
       if (!raw || (blankPlaceholders && isBlankPlaceholder(raw))) return "";
-      const r = readDate(raw, dateFormat, now);
+      const r = readDate(raw, dateFormat);
       if (r.ok) return r.iso;
       rowIssues.push({
         field,

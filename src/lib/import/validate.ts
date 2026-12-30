@@ -348,13 +348,18 @@ export function validateImportRows(
     else if (statusStated && r.soldAt && r.lifecycle !== "SOLD")
       lifecycleProblem(`the status says ${r.lifecycle.toLowerCase()} but soldAt is filled in`);
     const dobDay = /^\d{4}-\d{2}-\d{2}$/.test(r.dateOfBirth) ? r.dateOfBirth : undefined;
+    // The form schema allows a day of slack for a farm east of UTC; a file is a record of the past, so
+    // here "tomorrow" (by the UTC calendar) is refused.
+    const futureMessage = "dateOfBirth: Date cannot be in the future";
+    if (dobDay && isFutureDay(new Date(`${dobDay}T00:00:00Z`), now, 0) && !errors.includes(futureMessage))
+      errors.push(futureMessage);
     for (const [day, field, what] of [
       [sold, "soldAt", "sold"],
       [died, "diedAt", "died"],
     ] as const) {
       if (!day) continue;
       if (dobDay && day < dobDay) errors.push(`${field}: the pig cannot have ${what} (${day}) before it was born (${dobDay})`);
-      if (isFutureDay(new Date(`${day}T00:00:00Z`), now)) errors.push(`${field}: ${day} is in the future`);
+      if (isFutureDay(new Date(`${day}T00:00:00Z`), now, 0)) errors.push(`${field}: ${day} is in the future`);
     }
 
     // --- breed against the farm's list ---

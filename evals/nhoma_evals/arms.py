@@ -15,7 +15,11 @@ Arms in this file:
     empty     assumes the file already uses Nhoma's own column names. It should score badly; if it
               does not, the corpus is too easy.
 
-Later, `qwen` (a local model) and the judge arms plug in here with the same shape.
+    qwen      a small local model (qwen3.5:4b through Ollama) proposes the mapping in one shot. See qwen.py.
+    qwen9b    the same with the bigger qwen3.5:9b; only run when 4b misses the bar.
+    hybrid    the baseline where it recognises a header, the qwen answer for the rest. See qwen.py.
+
+Later, the judge arms plug in here with the same shape.
 """
 from __future__ import annotations
 
@@ -75,4 +79,14 @@ class Empty:
         return {c.id: copy.deepcopy(default) for c in cases}
 
 
-ARMS: dict[str, type] = {"baseline": Baseline, "oracle": Oracle, "empty": Empty}
+from .qwen import Hybrid, Qwen  # noqa: E402  (qwen.py imports Baseline lazily, so this is not circular at import time)
+
+# name -> a function that builds the arm (a class works too: calling it with no arguments makes one).
+ARMS: dict[str, object] = {
+    "baseline": Baseline,
+    "oracle": Oracle,
+    "empty": Empty,
+    "qwen": lambda: Qwen("qwen3.5:4b", name="qwen"),
+    "qwen9b": lambda: Qwen("qwen3.5:9b", name="qwen9b"),
+    "hybrid": lambda: Hybrid(name="hybrid", qwen=Qwen("qwen3.5:4b", name="qwen")),
+}

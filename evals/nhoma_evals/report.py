@@ -31,7 +31,7 @@ def _mean_actions(group: list[CaseResult]) -> str:
     return f"{sum(r.human_actions for r in group) / len(group):.1f}" if group else "n/a"
 
 
-def format_report(arm_name: str, by_mode: dict[str, list[CaseResult]], split: str = "all") -> str:
+def format_report(arm_name: str, by_mode: dict[str, list[CaseResult]], split: str = "all", stats: list | None = None) -> str:
     flagged_all = by_mode["flagged"]
     diligent_all = by_mode["diligent"]
     sup = [r for r in flagged_all if r.supported]
@@ -78,7 +78,7 @@ def format_report(arm_name: str, by_mode: dict[str, list[CaseResult]], split: st
 
     L += ["## 3. By category", "", "| category | files | columns right | silent-mistake files | perfect (flagged-only human) | actions / file (diligent human) |",
           "|---|---|---|---|---|---|"]
-    for cat in ("ghana", "stress"):
+    for cat in ("ghana", "stress", "inject"):
         g, d = [r for r in sup if r.category == cat], [r for r in dil if r.category == cat]
         L.append(f"| {cat} | {len(g)} | {_pct(*_fields(g))} | {_pct(sum(bool(r.silent_errors) for r in g), len(g))} | "
                  f"{_pct(sum(r.perfect for r in g), len(g))} | {_mean_actions(d)} |")
@@ -114,4 +114,20 @@ def format_report(arm_name: str, by_mode: dict[str, list[CaseResult]], split: st
         L.append(f"| {r.case_id} | {'stuck' if r.stuck else 'wrong pigs imported'} | {r.rows_exact}/{r.rows_total} | {', '.join(r.silent_errors) or '-'} |")
     if not bad:
         L.append("| (none) | | | |")
+    if stats:
+        L += _cost_section(stats)
     return "\n".join(L) + "\n"
+
+
+def _cost_section(stats: list) -> list[str]:
+    """What the model calls cost (only arms that call a model have stats). Times come from the real runs,
+    even when a later run reuses the cached answers."""
+    n = len(stats)
+    secs = sorted(s.seconds for s in stats)
+    median = secs[n // 2]
+    return ["", "## 9. What the model calls cost", "", "| measure | value |", "|---|---|",
+            f"| files | {n} |",
+            f"| seconds per file (median / slowest / total) | {median:.0f} / {secs[-1]:.0f} / {sum(secs) / 60:.1f} min |",
+            f"| tokens per file (prompt / answer) | {sum(s.prompt_tokens for s in stats) / n:.0f} / {sum(s.output_tokens for s in stats) / n:.0f} |",
+            f"| files that needed a retry | {sum(s.retries > 0 for s in stats)} |",
+            f"| files with no usable answer even after the retry | {sum(s.failed for s in stats)} |"]

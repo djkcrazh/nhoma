@@ -159,7 +159,7 @@ export async function importPigs(
   const canCreateBreeds = can(ctx.role, "settings:manage");
 
   // Steps 4 and 5: the two PURE steps.
-  const mapped = applyMapping(records, mapping, { now });
+  const mapped = applyMapping(records, mapping);
   const { results, valid, newBreeds } = validateImportRows(mapped.rows, existingByTag, mapped.issues, {
     meta: options.meta,
     existingNames,
