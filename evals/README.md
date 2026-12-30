@@ -23,7 +23,9 @@ python3 -m venv .venv && .venv/bin/pip install pytest      # once
 .venv/bin/python -m nhoma_evals.run eval --arm oracle       # sanity: must be 100%
 .venv/bin/python -m nhoma_evals.run eval --arm baseline     # ARM A
 .venv/bin/python -m nhoma_evals.run eval --arm baseline --split test --save
+.venv/bin/python -m nhoma_evals.run eval --arm baseline --categories ghana,stress,inject --tag old106   # only the 106 files that existed before the class files
 ```
+(`score` is an alias of `eval`.) `--tag x` adds `-x` to the saved file name.
 Needs Node (already required by the app). Saved reports land in `results/`; raw per-file output goes to
 `runs/` (git-ignored).
 
@@ -136,8 +138,9 @@ consequence of the unseen-header share assumed above. The **unseen** row is the 
 ```
 evals/
   nhoma_evals/   pigs.py  styles.py  corpus.py  bridge.py  arms.py  grade.py  report.py  run.py
-  tests/         tests of the evaluation code (44), including tests that break things on purpose
-  corpus/        the 100 generated files + answer keys + manifest
+                 classes.py (the class vocabulary)  class_words.py (class words, cutoffs, per-file truth)  classed.py (the class files)
+  tests/         tests of the evaluation code, including tests that break things on purpose
+  corpus/        the 130 generated files + answer keys + manifest
   results/       saved reports per arm and split
   runs/          raw per-file output (git-ignored)
 scripts/eval-bridge.ts   the one doorway into the TypeScript importer (JSON in, JSON out)
