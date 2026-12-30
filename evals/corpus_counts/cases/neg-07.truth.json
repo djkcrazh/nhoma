@@ -1,0 +1,12 @@
+{
+ "id": "neg-07",
+ "tier": "negative",
+ "route": "unsure",
+ "note": "expense ledger (Date, Item, Amount GHS). Why unsure: money, not pigs.",
+ "tags": [
+  "hard_negative"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "split": "dev"
+}

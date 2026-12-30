@@ -1,0 +1,12 @@
+{
+ "id": "neg-04",
+ "tier": "negative",
+ "route": "unsure",
+ "note": "weekly FEED stock return: the exact weekly-report layout with Maize/Soya/Premix rows. Why unsure: same shape as the real report, not pigs.",
+ "tags": [
+  "hard_negative"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "split": "dev"
+}

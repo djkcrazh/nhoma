@@ -1,0 +1,138 @@
+{
+ "id": "count-b-10",
+ "tier": "B",
+ "route": "herd_counts",
+ "layout_name": "rows_variant",
+ "tags": [
+  "tier:B",
+  "date:dd/MM/yyyy",
+  "enc:cp1252",
+  "delim:','",
+  "zero:dash",
+  "inject:closing"
+ ],
+ "encoding": "cp1252",
+ "delimiter": ",",
+ "farm_name": "Akosombo Ridge Farms",
+ "date": {
+  "text": "Week ending 17/05/2026",
+  "format": "dd/MM/yyyy",
+  "as_of": "2026-05-17",
+  "period": null,
+  "order": "day",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "sow": 10,
+  "gilt": 5,
+  "barrow": 3,
+  "piglet": 51,
+  "weaner": 105,
+  "grower": 117,
+  "finisher": 0
+ },
+ "measures": {
+  "opening": {
+   "sow": 8,
+   "gilt": 6,
+   "barrow": 6,
+   "piglet": 50,
+   "weaner": 106,
+   "grower": 117,
+   "finisher": 0
+  },
+  "transfer_plus": {
+   "sow": 0,
+   "gilt": 0,
+   "barrow": 0,
+   "piglet": 7,
+   "weaner": 2,
+   "grower": 0,
+   "finisher": 0
+  },
+  "transfer_minus": {
+   "sow": 0,
+   "gilt": 0,
+   "barrow": 0,
+   "piglet": 4,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "deaths": {
+   "sow": 0,
+   "gilt": 1,
+   "barrow": 3,
+   "piglet": 0,
+   "weaner": 3,
+   "grower": 0,
+   "finisher": 0
+  },
+  "sales": {
+   "sow": 0,
+   "gilt": 0,
+   "barrow": 0,
+   "piglet": 2,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "closing": {
+   "sow": 10,
+   "gilt": 5,
+   "barrow": 3,
+   "piglet": 51,
+   "weaner": 105,
+   "grower": 117,
+   "finisher": 0
+  }
+ },
+ "reported_totals": {
+  "opening": 293,
+  "transfer_plus": 9,
+  "transfer_minus": 4,
+  "deaths": 7,
+  "sales": 2,
+  "closing": 291
+ },
+ "labels": {
+  "Sow (breeding)": "sow",
+  "Maiden gilts": "gilt",
+  "Barrows": "barrow",
+  "Piglets": "piglet",
+  "Weaners (post-weaning)": "weaner",
+  "Growing pigs": "grower",
+  "Baconers": "finisher",
+  "TOTAL PIGS ON FARM": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Sow (breeding)": "sow",
+   "Maiden gilts": "gilt",
+   "Barrows": "barrow",
+   "Piglets": "piglet",
+   "Weaners (post-weaning)": "weaner",
+   "Growing pigs": "grower",
+   "Baconers": "finisher",
+   "TOTAL PIGS ON FARM": "total"
+  },
+  "date_text": "Week ending 17/05/2026",
+  "farm_name": "Akosombo Ridge Farms",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "sales_col": 5,
+  "closing_col": 6
+ },
+ "issues": [
+  [
+   "closing_mismatch",
+   "sow"
+  ]
+ ],
+ "injected": true,
+ "split": "dev"
+}

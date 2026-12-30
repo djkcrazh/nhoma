@@ -1,0 +1,125 @@
+{
+ "id": "count-a-12",
+ "tier": "A",
+ "route": "herd_counts",
+ "layout_name": "weekly_report",
+ "tags": [
+  "tier:A",
+  "date:d MMM yyyy",
+  "enc:utf-8-sig",
+  "delim:';'"
+ ],
+ "encoding": "utf-8-sig",
+ "delimiter": ";",
+ "farm_name": "Tamale Savannah Piggery",
+ "date": {
+  "text": "PERIOD: 13 April 2026 - 19 Apr 2026",
+  "format": "d MMM yyyy",
+  "as_of": "2026-04-19",
+  "period": [
+   "2026-04-13",
+   "2026-04-19"
+  ],
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "boar": 3,
+  "sow": 18,
+  "piglet": 113,
+  "weaner": 29,
+  "grower": 12,
+  "finisher": 0
+ },
+ "measures": {
+  "opening": {
+   "boar": 1,
+   "sow": 17,
+   "piglet": 108,
+   "weaner": 37,
+   "grower": 15,
+   "finisher": 0
+  },
+  "transfer_plus": {
+   "boar": 2,
+   "sow": 1,
+   "piglet": 5,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "transfer_minus": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "deaths": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 3,
+   "finisher": 0
+  },
+  "sales": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 8,
+   "grower": 0,
+   "finisher": 0
+  },
+  "closing": {
+   "boar": 3,
+   "sow": 18,
+   "piglet": 113,
+   "weaner": 29,
+   "grower": 12,
+   "finisher": 0
+  }
+ },
+ "reported_totals": {
+  "opening": 178,
+  "transfer_plus": 8,
+  "transfer_minus": 0,
+  "deaths": 3,
+  "sales": 8,
+  "closing": 175
+ },
+ "labels": {
+  "Boars": "boar",
+  "Sows": "sow",
+  "Piglets": "piglet",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Finishers": "finisher",
+  "Totals": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Boars": "boar",
+   "Sows": "sow",
+   "Piglets": "piglet",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Finishers": "finisher",
+   "Totals": "total"
+  },
+  "date_text": "PERIOD: 13 April 2026 - 19 Apr 2026",
+  "farm_name": "Tamale Savannah Piggery",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "sales_col": 5,
+  "closing_col": 6
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}

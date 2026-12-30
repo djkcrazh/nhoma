@@ -1,0 +1,12 @@
+{
+ "id": "neg-05",
+ "tier": "negative",
+ "route": "unsure",
+ "note": "mortality log (Date, Pen, Cause, Number died). Why unsure: events, not a stock count; no pig ID, no class.",
+ "tags": [
+  "hard_negative"
+ ],
+ "encoding": "utf-8-sig",
+ "delimiter": ",",
+ "split": "dev"
+}

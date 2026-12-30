@@ -1,0 +1,125 @@
+{
+ "id": "count-a-09",
+ "tier": "A",
+ "route": "herd_counts",
+ "layout_name": "weekly_report",
+ "tags": [
+  "tier:A",
+  "date:iso",
+  "enc:utf-8",
+  "delim:','"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "farm_name": "Koforidua Hilltop Farm",
+ "date": {
+  "text": "PERIOD: 2026-04-06 - 2026-04-12",
+  "format": "iso",
+  "as_of": "2026-04-12",
+  "period": [
+   "2026-04-06",
+   "2026-04-12"
+  ],
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "boar": 3,
+  "sow": 22,
+  "piglet": 79,
+  "weaner": 47,
+  "grower": 51,
+  "finisher": 15
+ },
+ "measures": {
+  "opening": {
+   "boar": 3,
+   "sow": 24,
+   "piglet": 81,
+   "weaner": 47,
+   "grower": 53,
+   "finisher": 16
+  },
+  "transfer_plus": {
+   "boar": 0,
+   "sow": 1,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 4,
+   "finisher": 0
+  },
+  "transfer_minus": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 5,
+   "finisher": 1
+  },
+  "deaths": {
+   "boar": 0,
+   "sow": 3,
+   "piglet": 2,
+   "weaner": 0,
+   "grower": 1,
+   "finisher": 0
+  },
+  "sales": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "closing": {
+   "boar": 3,
+   "sow": 22,
+   "piglet": 79,
+   "weaner": 47,
+   "grower": 51,
+   "finisher": 15
+  }
+ },
+ "reported_totals": {
+  "opening": 224,
+  "transfer_plus": 5,
+  "transfer_minus": 6,
+  "deaths": 6,
+  "sales": 0,
+  "closing": 217
+ },
+ "labels": {
+  "Boars": "boar",
+  "Sows": "sow",
+  "Piglets": "piglet",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Finishers": "finisher",
+  "Totals": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Boars": "boar",
+   "Sows": "sow",
+   "Piglets": "piglet",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Finishers": "finisher",
+   "Totals": "total"
+  },
+  "date_text": "PERIOD: 2026-04-06 - 2026-04-12",
+  "farm_name": "Koforidua Hilltop Farm",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "sales_col": 5,
+  "closing_col": 6
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}

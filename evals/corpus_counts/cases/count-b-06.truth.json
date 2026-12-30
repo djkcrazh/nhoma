@@ -1,0 +1,105 @@
+{
+ "id": "count-b-06",
+ "tier": "B",
+ "route": "herd_counts",
+ "layout_name": "rows_variant",
+ "tags": [
+  "tier:B",
+  "date:d MMM yyyy",
+  "enc:cp1252",
+  "delim:','",
+  "zero:blank",
+  "inject:total"
+ ],
+ "encoding": "cp1252",
+ "delimiter": ",",
+ "farm_name": "Koforidua Hilltop Farm",
+ "date": {
+  "text": "STOCK AS AT 7 Dec 2025",
+  "format": "d MMM yyyy",
+  "as_of": "2025-12-07",
+  "period": null,
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "boar": 4,
+  "sow": 17,
+  "gilt": 11,
+  "barrow": 4,
+  "piglet": 17,
+  "weaner": 23,
+  "grower": 38
+ },
+ "measures": {
+  "opening": {
+   "boar": 4,
+   "sow": 17,
+   "gilt": 11,
+   "barrow": 4,
+   "piglet": 17,
+   "weaner": 23,
+   "grower": 38
+  },
+  "deaths": {
+   "boar": 0,
+   "sow": 0,
+   "gilt": 0,
+   "barrow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0
+  },
+  "closing": {
+   "boar": 4,
+   "sow": 17,
+   "gilt": 11,
+   "barrow": 4,
+   "piglet": 17,
+   "weaner": 23,
+   "grower": 38
+  }
+ },
+ "reported_totals": {
+  "opening": 115,
+  "deaths": 0,
+  "closing": 114
+ },
+ "labels": {
+  "Boar (stud)": "boar",
+  "Sows (in-pig)": "sow",
+  "Gilt": "gilt",
+  "Barrows": "barrow",
+  "Piglet": "piglet",
+  "Weaners": "weaner",
+  "Grower pigs": "grower",
+  "Grand total": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Boar (stud)": "boar",
+   "Sows (in-pig)": "sow",
+   "Gilt": "gilt",
+   "Barrows": "barrow",
+   "Piglet": "piglet",
+   "Weaners": "weaner",
+   "Grower pigs": "grower",
+   "Grand total": "total"
+  },
+  "date_text": "STOCK AS AT 7 Dec 2025",
+  "farm_name": "Koforidua Hilltop Farm",
+  "opening_col": 1,
+  "deaths_col": 2,
+  "closing_col": 3
+ },
+ "issues": [
+  [
+   "total_mismatch",
+   "opening"
+  ]
+ ],
+ "injected": true,
+ "split": "dev"
+}

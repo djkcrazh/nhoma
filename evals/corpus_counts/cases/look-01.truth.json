@@ -1,0 +1,12 @@
+{
+ "id": "look-01",
+ "tier": "lookalike",
+ "route": "pig_records",
+ "note": "per-pig file whose Class column holds class words (one row per pig)",
+ "tags": [
+  "classification_column"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "split": "dev"
+}

@@ -1,0 +1,125 @@
+{
+ "id": "count-a-05",
+ "tier": "A",
+ "route": "herd_counts",
+ "layout_name": "weekly_report",
+ "tags": [
+  "tier:A",
+  "date:iso",
+  "enc:utf-8-sig",
+  "delim:','"
+ ],
+ "encoding": "utf-8-sig",
+ "delimiter": ",",
+ "farm_name": "Techiman Valley Farm",
+ "date": {
+  "text": "PERIOD: 2026-02-16 - 2026-02-22",
+  "format": "iso",
+  "as_of": "2026-02-22",
+  "period": [
+   "2026-02-16",
+   "2026-02-22"
+  ],
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "boar": 8,
+  "sow": 31,
+  "piglet": 76,
+  "weaner": 105,
+  "grower": 60,
+  "finisher": 4
+ },
+ "measures": {
+  "opening": {
+   "boar": 6,
+   "sow": 28,
+   "piglet": 76,
+   "weaner": 105,
+   "grower": 56,
+   "finisher": 8
+  },
+  "transfer_plus": {
+   "boar": 2,
+   "sow": 3,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 4,
+   "finisher": 0
+  },
+  "transfer_minus": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "deaths": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 3
+  },
+  "sales": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 1
+  },
+  "closing": {
+   "boar": 8,
+   "sow": 31,
+   "piglet": 76,
+   "weaner": 105,
+   "grower": 60,
+   "finisher": 4
+  }
+ },
+ "reported_totals": {
+  "opening": 279,
+  "transfer_plus": 9,
+  "transfer_minus": 0,
+  "deaths": 3,
+  "sales": 1,
+  "closing": 284
+ },
+ "labels": {
+  "Boars": "boar",
+  "Sows": "sow",
+  "Piglets": "piglet",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Finishers": "finisher",
+  "Totals": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Boars": "boar",
+   "Sows": "sow",
+   "Piglets": "piglet",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Finishers": "finisher",
+   "Totals": "total"
+  },
+  "date_text": "PERIOD: 2026-02-16 - 2026-02-22",
+  "farm_name": "Techiman Valley Farm",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "sales_col": 5,
+  "closing_col": 6
+ },
+ "issues": [],
+ "injected": false,
+ "split": "test"
+}

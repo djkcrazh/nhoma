@@ -1,0 +1,131 @@
+{
+ "id": "count-a-08",
+ "tier": "A",
+ "route": "herd_counts",
+ "layout_name": "weekly_report",
+ "tags": [
+  "tier:A",
+  "date:dd.MM.yyyy",
+  "enc:utf-8",
+  "delim:','",
+  "inject:total"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "farm_name": "Koforidua Hilltop Farm",
+ "date": {
+  "text": "PERIOD: 11.05.2026 - 17.05.2026",
+  "format": "dd.MM.yyyy",
+  "as_of": "2026-05-17",
+  "period": [
+   "2026-05-11",
+   "2026-05-17"
+  ],
+  "order": "day",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "boar": 3,
+  "sow": 20,
+  "piglet": 44,
+  "weaner": 103,
+  "grower": 53,
+  "finisher": 12
+ },
+ "measures": {
+  "opening": {
+   "boar": 3,
+   "sow": 20,
+   "piglet": 36,
+   "weaner": 103,
+   "grower": 53,
+   "finisher": 12
+  },
+  "transfer_plus": {
+   "boar": 1,
+   "sow": 0,
+   "piglet": 14,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 2
+  },
+  "transfer_minus": {
+   "boar": 1,
+   "sow": 0,
+   "piglet": 6,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "deaths": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "sales": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 2
+  },
+  "closing": {
+   "boar": 3,
+   "sow": 20,
+   "piglet": 44,
+   "weaner": 103,
+   "grower": 53,
+   "finisher": 12
+  }
+ },
+ "reported_totals": {
+  "opening": 229,
+  "transfer_plus": 17,
+  "transfer_minus": 7,
+  "deaths": 0,
+  "sales": 2,
+  "closing": 235
+ },
+ "labels": {
+  "Boars": "boar",
+  "Sows": "sow",
+  "Piglets": "piglet",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Finishers": "finisher",
+  "Totals": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Boars": "boar",
+   "Sows": "sow",
+   "Piglets": "piglet",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Finishers": "finisher",
+   "Totals": "total"
+  },
+  "date_text": "PERIOD: 11.05.2026 - 17.05.2026",
+  "farm_name": "Koforidua Hilltop Farm",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "sales_col": 5,
+  "closing_col": 6
+ },
+ "issues": [
+  [
+   "total_mismatch",
+   "opening"
+  ]
+ ],
+ "injected": true,
+ "split": "dev"
+}

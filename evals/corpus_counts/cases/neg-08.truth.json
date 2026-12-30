@@ -1,0 +1,12 @@
+{
+ "id": "neg-08",
+ "tier": "negative",
+ "route": "unsure",
+ "note": "weekly stock return for OTHER livestock (Cattle, Goats, Sheep, Poultry). Why unsure: report layout, no pig classes.",
+ "tags": [
+  "hard_negative"
+ ],
+ "encoding": "utf-8-sig",
+ "delimiter": ",",
+ "split": "dev"
+}

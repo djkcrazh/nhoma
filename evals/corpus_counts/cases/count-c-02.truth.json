@@ -1,0 +1,66 @@
+{
+ "id": "count-c-02",
+ "tier": "C",
+ "route": "herd_counts",
+ "layout_name": "wide",
+ "tags": [
+  "tier:C",
+  "wide",
+  "date:iso",
+  "enc:utf-8",
+  "delim:';'",
+  "rows:1"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ";",
+ "farm_name": "Asante–Bekwai Farms",
+ "date": {
+  "text": "2025-11-02",
+  "format": "iso",
+  "as_of": "2025-11-02",
+  "period": null,
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "boar": 6,
+  "sow": 34,
+  "gilt": 12,
+  "barrow": 1
+ },
+ "measures": {
+  "closing": {
+   "boar": 6,
+   "sow": 34,
+   "gilt": 12,
+   "barrow": 1
+  }
+ },
+ "reported_totals": {
+  "closing": 53
+ },
+ "labels": {
+  "Boars": "boar",
+  "Sows": "sow",
+  "Gilts": "gilt",
+  "Barrows": "barrow",
+  "Total": "total"
+ },
+ "layout": {
+  "orientation": "columns",
+  "header_row": 1,
+  "date_col": 0,
+  "labels": {
+   "Boars": "boar",
+   "Sows": "sow",
+   "Gilts": "gilt",
+   "Barrows": "barrow",
+   "Total": "total"
+  },
+  "date_text": null,
+  "farm_name": "Asante–Bekwai Farms"
+ },
+ "issues": [],
+ "injected": false,
+ "split": "test"
+}

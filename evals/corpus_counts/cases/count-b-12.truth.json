@@ -1,0 +1,113 @@
+{
+ "id": "count-b-12",
+ "tier": "B",
+ "route": "herd_counts",
+ "layout_name": "rows_variant",
+ "tags": [
+  "tier:B",
+  "date:d MMM yyyy",
+  "enc:utf-8",
+  "delim:','",
+  "zero:blank"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "farm_name": "Aflao Border Farm",
+ "date": {
+  "text": "Date: 30 Nov 2025",
+  "format": "d MMM yyyy",
+  "as_of": "2025-11-30",
+  "period": null,
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "sow": 31,
+  "gilt": 3,
+  "piglet": 49,
+  "weaner": 28,
+  "grower": 104,
+  "finisher": 15
+ },
+ "measures": {
+  "opening": {
+   "sow": 31,
+   "gilt": 3,
+   "piglet": 48,
+   "weaner": 28,
+   "grower": 104,
+   "finisher": 12
+  },
+  "transfer_plus": {
+   "sow": 0,
+   "gilt": 0,
+   "piglet": 15,
+   "weaner": 2,
+   "grower": 0,
+   "finisher": 3
+  },
+  "transfer_minus": {
+   "sow": 0,
+   "gilt": 0,
+   "piglet": 14,
+   "weaner": 2,
+   "grower": 0,
+   "finisher": 0
+  },
+  "deaths": {
+   "sow": 0,
+   "gilt": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "closing": {
+   "sow": 31,
+   "gilt": 3,
+   "piglet": 49,
+   "weaner": 28,
+   "grower": 104,
+   "finisher": 15
+  }
+ },
+ "reported_totals": {
+  "opening": 226,
+  "transfer_plus": 20,
+  "transfer_minus": 16,
+  "deaths": 0,
+  "closing": 230
+ },
+ "labels": {
+  "Sow (breeding)": "sow",
+  "Gilt": "gilt",
+  "Sucklers": "piglet",
+  "Nursery pigs": "weaner",
+  "Grower pigs": "grower",
+  "Finishers": "finisher",
+  "TOTAL": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Sow (breeding)": "sow",
+   "Gilt": "gilt",
+   "Sucklers": "piglet",
+   "Nursery pigs": "weaner",
+   "Grower pigs": "grower",
+   "Finishers": "finisher",
+   "TOTAL": "total"
+  },
+  "date_text": "Date: 30 Nov 2025",
+  "farm_name": "Aflao Border Farm",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "closing_col": 5
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}

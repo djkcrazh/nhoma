@@ -1,0 +1,131 @@
+{
+ "id": "count-a-13",
+ "tier": "A",
+ "route": "herd_counts",
+ "layout_name": "weekly_report",
+ "tags": [
+  "tier:A",
+  "date:MM/dd/yy",
+  "enc:cp1252",
+  "delim:';'",
+  "inject:period"
+ ],
+ "encoding": "cp1252",
+ "delimiter": ";",
+ "farm_name": "Kwahu Hills Piggery",
+ "date": {
+  "text": "PERIOD: 04/20/26 - 04/25/26",
+  "format": "MM/dd/yy",
+  "as_of": "2026-04-25",
+  "period": [
+   "2026-04-20",
+   "2026-04-25"
+  ],
+  "order": "month",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "boar": 7,
+  "sow": 26,
+  "piglet": 48,
+  "weaner": 106,
+  "grower": 52,
+  "finisher": 26
+ },
+ "measures": {
+  "opening": {
+   "boar": 5,
+   "sow": 26,
+   "piglet": 51,
+   "weaner": 106,
+   "grower": 52,
+   "finisher": 33
+  },
+  "transfer_plus": {
+   "boar": 2,
+   "sow": 0,
+   "piglet": 12,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "transfer_minus": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 12,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 4
+  },
+  "deaths": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 3,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 3
+  },
+  "sales": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "closing": {
+   "boar": 7,
+   "sow": 26,
+   "piglet": 48,
+   "weaner": 106,
+   "grower": 52,
+   "finisher": 26
+  }
+ },
+ "reported_totals": {
+  "opening": 273,
+  "transfer_plus": 14,
+  "transfer_minus": 16,
+  "deaths": 6,
+  "sales": 0,
+  "closing": 265
+ },
+ "labels": {
+  "Boars": "boar",
+  "Sows": "sow",
+  "Piglets": "piglet",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Finishers": "finisher",
+  "Totals": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Boars": "boar",
+   "Sows": "sow",
+   "Piglets": "piglet",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Finishers": "finisher",
+   "Totals": "total"
+  },
+  "date_text": "PERIOD: 04/20/26 - 04/25/26",
+  "farm_name": "Kwahu Hills Piggery",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "sales_col": 5,
+  "closing_col": 6
+ },
+ "issues": [
+  [
+   "period_not_7_days",
+   "period"
+  ]
+ ],
+ "injected": true,
+ "split": "dev"
+}

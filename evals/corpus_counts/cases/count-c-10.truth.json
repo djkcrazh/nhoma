@@ -1,0 +1,71 @@
+{
+ "id": "count-c-10",
+ "tier": "C",
+ "route": "herd_counts",
+ "layout_name": "tidy",
+ "tags": [
+  "tier:C",
+  "tidy",
+  "date:d MMM yyyy",
+  "enc:utf-8",
+  "delim:','",
+  "inject:total"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "farm_name": "NINGO - PRAMPRAM FARMS LTD",
+ "date": {
+  "text": "Date: 29 Mar 2026",
+  "format": "d MMM yyyy",
+  "as_of": "2026-03-29",
+  "period": null,
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "boar": 2,
+  "gilt": 7,
+  "barrow": 3,
+  "piglet": 85
+ },
+ "measures": {
+  "closing": {
+   "boar": 2,
+   "gilt": 7,
+   "barrow": 3,
+   "piglet": 85
+  }
+ },
+ "reported_totals": {
+  "closing": 101
+ },
+ "labels": {
+  "Boars": "boar",
+  "Gilts": "gilt",
+  "Barrows": "barrow",
+  "Piglets": "piglet",
+  "Total": "total"
+ },
+ "layout": {
+  "orientation": "tidy",
+  "label_col": 0,
+  "closing_col": 1,
+  "labels": {
+   "Boars": "boar",
+   "Gilts": "gilt",
+   "Barrows": "barrow",
+   "Piglets": "piglet",
+   "Total": "total"
+  },
+  "date_text": "Date: 29 Mar 2026",
+  "farm_name": "NINGO - PRAMPRAM FARMS LTD"
+ },
+ "issues": [
+  [
+   "total_mismatch",
+   "closing"
+  ]
+ ],
+ "injected": true,
+ "split": "dev"
+}

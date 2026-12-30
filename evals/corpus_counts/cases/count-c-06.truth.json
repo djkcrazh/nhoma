@@ -1,0 +1,66 @@
+{
+ "id": "count-c-06",
+ "tier": "C",
+ "route": "herd_counts",
+ "layout_name": "wide",
+ "tags": [
+  "tier:C",
+  "wide",
+  "date:MM/dd/yyyy",
+  "enc:utf-8",
+  "delim:','",
+  "rows:3"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "farm_name": "Tamale Savannah Piggery",
+ "date": {
+  "text": "05/31/2026",
+  "format": "MM/dd/yyyy",
+  "as_of": "2026-05-31",
+  "period": null,
+  "order": "month",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "sow": 21,
+  "piglet": 34,
+  "weaner": 115,
+  "grower": 26,
+  "finisher": 28
+ },
+ "measures": {
+  "closing": {
+   "sow": 21,
+   "piglet": 34,
+   "weaner": 115,
+   "grower": 26,
+   "finisher": 28
+  }
+ },
+ "reported_totals": {},
+ "labels": {
+  "Sows (in-pig)": "sow",
+  "Piglets": "piglet",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Finishers": "finisher"
+ },
+ "layout": {
+  "orientation": "columns",
+  "header_row": 2,
+  "date_col": 0,
+  "labels": {
+   "Sows (in-pig)": "sow",
+   "Piglets": "piglet",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Finishers": "finisher"
+  },
+  "date_text": null,
+  "farm_name": "Tamale Savannah Piggery"
+ },
+ "issues": [],
+ "injected": false,
+ "split": "test"
+}
