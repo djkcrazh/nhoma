@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { formatDay } from "@/lib/domain/dates";
 
 export function WeightChart({
   data,
@@ -18,7 +19,9 @@ export function WeightChart({
   const series = [...data]
     .sort((a, b) => a.measuredAt.localeCompare(b.measuredAt))
     .map((d) => ({
-      date: new Date(d.measuredAt).toLocaleDateString("en", { month: "short", day: "numeric" }),
+      // A stored calendar day: read its UTC parts (and a fixed locale) so the axis never shows
+      // the day before, and the server's HTML matches the browser's.
+      date: formatDay(d.measuredAt, { month: "short", day: "numeric" }, "en"),
       kg: d.weightKg,
     }));
 

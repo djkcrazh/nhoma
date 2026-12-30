@@ -23,16 +23,18 @@ import { breedCreateSchema, breedRenameSchema } from "@/lib/validations/breed";
 import { importMappingSchema } from "@/lib/import/mapping";
 import { z } from "zod";
 import { Sex } from "@/lib/domain/types";
+import { parseDateOnly } from "@/lib/domain/dates";
 
 export type ActionResult<T = unknown> =
   | { ok: true; data: T }
-  | { ok: false; error: string; code?: string };
+  | { ok: false; error: string; code?: string; data?: Record<string, unknown> };
 
 async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
     return { ok: true, data: await fn() };
   } catch (e) {
-    if (e instanceof pigs.ServiceError) return { ok: false, error: e.message, code: e.code };
+    if (e instanceof pigs.ServiceError)
+      return { ok: false, error: e.message, code: e.code, ...(e.data ? { data: e.data } : {}) };
     if (e instanceof z.ZodError)
       return { ok: false, error: e.issues.map((i) => i.message).join("; "), code: "VALIDATION" };
     if (e instanceof Error && e.name === "PermissionError")
@@ -70,18 +72,28 @@ export async function updatePigAction(pigId: string, input: unknown) {
   });
 }
 
-export async function markSoldAction(pigId: string) {
+/** An optional "YYYY-MM-DD" day from the caller; left out, the service picks the default day. */
+function optionalDay(value: string | undefined, what: string): Date | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const day = typeof value === "string" ? parseDateOnly(value) : null;
+  if (!day) throw new pigs.ServiceError("INVALID_INPUT", `${what} must be a date like 2026-12-29`);
+  return day;
+}
+
+/** `soldAt` (optional, "YYYY-MM-DD"): the day of the sale. Left out: today, or the pig's latest event if later. */
+export async function markSoldAction(pigId: string, soldAt?: string) {
   return run(async () => {
     const ctx = await requireCtx();
-    await pigs.markSold(ctx, pigId, new Date());
+    await pigs.markSold(ctx, pigId, optionalDay(soldAt, "The sold date"));
     revalidateAll();
   });
 }
 
-export async function markDeadAction(pigId: string) {
+/** `diedAt` (optional, "YYYY-MM-DD"): the day of death. Left out: same default as markSoldAction. */
+export async function markDeadAction(pigId: string, diedAt?: string) {
   return run(async () => {
     const ctx = await requireCtx();
-    await pigs.markDead(ctx, pigId, new Date());
+    await pigs.markDead(ctx, pigId, optionalDay(diedAt, "The date of death"));
     revalidateAll();
   });
 }
@@ -94,6 +106,17 @@ export async function deletePigAction(pigId: string) {
   });
 }
 
+/** Bring a removed pig back (admin only). */
+export async function restorePigAction(pigId: string) {
+  return run(async () => {
+    const ctx = await requireCtx();
+    const restored = await pigs.restorePig(ctx, pigId);
+    revalidateAll();
+    return restored; // { id, status, message }: message says "Restored as an active pig"
+  });
+}
+
+// Result: { done, ok (same as done), failed, skipped: {id, reason}[], failures: {id, reason}[] }, see bulkUpdateStatus.
 export async function bulkStatusAction(pigIds: string[], action: "SOLD" | "INACTIVE" | "DELETE") {
   return run(async () => {
     const ctx = await requireCtx();
@@ -110,10 +133,11 @@ export async function listPigsAction(params: pigs.PigListParams) {
   });
 }
 
-export async function searchPigOptionsAction(query: string, sex?: Sex) {
+/** `opts.forParent`: the Mother/Father picker. It also offers sold and dead pigs (historical litters). */
+export async function searchPigOptionsAction(query: string, sex?: Sex, opts?: { forParent?: boolean }) {
   return run(async () => {
     const ctx = await requireCtx();
-    return pigs.searchPigOptions(ctx, query, sex);
+    return pigs.searchPigOptions(ctx, query, sex, { forParent: opts?.forParent === true });
   });
 }
 
@@ -132,7 +156,11 @@ export async function suggestNameAction() {
   });
 }
 
-/** Is a typed name still free on this farm? `excludePigId` is the pig being edited. */
+/**
+ * Is a typed name still free on this farm? `excludePigId` is the pig being edited.
+ * Returns { available, removed?, removedPigId?, message? }: when the name belongs to a REMOVED pig,
+ * `removed` is true, `removedPigId` is set and `message` is the exact text to show.
+ */
 export async function checkNameAction(name: string, excludePigId?: string) {
   return run(async () => {
     const ctx = await requireCtx();
@@ -156,13 +184,12 @@ export async function getPigNamesAction(ids: string[]) {
   });
 }
 
-export async function checkTagAction(tagId: string) {
+export async function checkTagAction(tagId: string, excludePigId?: string) {
   return run(async () => {
     const ctx = await requireCtx();
-    assertCan(ctx.role, "pig:view");
-    // The same rule the save uses: any case, and the names of pigs without a tag.
-    const clash = await pigs.findTagClash(ctx.farmId, tagId.trim());
-    return { available: !clash };
+    // The same rule the save uses: any case, the names of pigs without a tag, removed pigs too.
+    // Returns { available, removed?, removedPigId?, message? } like checkNameAction.
+    return pigs.checkTag(ctx, tagId, excludePigId);
   });
 }
 
@@ -242,7 +269,16 @@ export async function recordFarrowingAction(input: unknown) {
     const data = farrowSchema.parse(input);
     const res = await breeding.recordFarrowing(ctx, data);
     revalidateAll();
-    return { sowId: res.sow.id, sowTag: displayTag(res.sow) };
+    return {
+      sowId: res.sow.id,
+      sowTag: displayTag(res.sow),
+      boarId: res.breeding.boarId,
+      litterId: res.litter.id,
+      litterNumber: res.litter.number,
+      farrowedAt: res.litter.farrowedAt.toISOString(),
+      bornAlive: res.litter.bornAlive,
+      stillborn: res.litter.stillborn,
+    };
   });
 }
 
@@ -378,20 +414,30 @@ export async function dismissNotificationAction(id: string) {
 // A list of dicts whose values are strings (or missing). Python/pydantic: list[dict[str, Optional[str]]].
 const importRecordsSchema = z.array(z.record(z.string(), z.string().optional()));
 
+// Where each record sat in the file (line number; how many extra cells it had). Optional: a caller
+// that has no file (a script) can leave it out and rows are numbered from 2.
+const importMetaSchema = z.array(z.object({ line: z.number().int().min(1), extraCells: z.number().int().min(1).optional() }));
+
 // records : the farm's rows from the browser (untrusted)
 // mapping : the proposed mapping (untrusted; may come from a person, the guesser, or later an AI)
 // dryRun  : true = preview only, false = really write
-export async function importPigsAction(records: unknown, mapping: unknown, dryRun: boolean) {
+// meta    : each record's line in the file, so a message can say "line 5" (optional)
+export async function importPigsAction(records: unknown, mapping: unknown, dryRun: boolean, meta?: unknown) {
   return run(async () => {
     const ctx = await requireCtx(); // who is logged in and for which farm (from the session, never from the browser)
     // `.parse(x)` validates and RAISES on bad input (pydantic: `Model.model_validate(x)`).
     // A mapping that fails the strict schema never reaches the database.
     const parsedMapping = importMappingSchema.parse(mapping);
     const parsedRecords = importRecordsSchema.parse(records);
+    const parsedMeta = meta === undefined ? undefined : importMetaSchema.parse(meta);
     // Load the service lazily; it pulls in the database code, which must only run on the server.
     const { importPigs } = await import("@/server/services/import.service");
-    const res = await importPigs(ctx, parsedRecords, parsedMapping, dryRun);
-    if (!dryRun) revalidateAll(); // tell the Pigs/Dashboard pages their cached data is stale after a real import
+    // Refreshing the cached pages happens after the commit and must never turn a saved import into an
+    // error: if it fails, the import still succeeds and the failure comes back as a warning.
+    const res = await importPigs(ctx, parsedRecords, parsedMapping, dryRun, {
+      meta: parsedMeta,
+      afterCommit: async () => revalidateAll(), // tell the Pigs/Dashboard pages their cached data is stale
+    });
     return res;
   });
 }

@@ -1,4 +1,6 @@
-import { requireCtx } from "@/server/auth/auth";
+import { redirect } from "next/navigation";
+import { requireCtxOrRedirect } from "@/server/auth/auth";
+import { can } from "@/server/auth/permissions";
 import { getSettings } from "@/server/services/settings.service";
 import { listUsers } from "@/server/services/user.service";
 import { listBreeds } from "@/server/services/breed.service";
@@ -8,7 +10,10 @@ import { SettingsPanel } from "@/components/settings/SettingsPanel";
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const ctx = await requireCtx();
+  const ctx = await requireCtxOrRedirect();
+  // The role comes from the database (requireCtx), so a demoted admin is turned away at once.
+  // The proxy cannot do this check: it only sees the session cookie.
+  if (!can(ctx.role, "settings:manage")) redirect("/dashboard?forbidden=1");
   const [settings, users, breeds, joinCode, farmName] = await Promise.all([
     getSettings(ctx.farmId),
     listUsers(ctx),

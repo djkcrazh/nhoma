@@ -1,5 +1,9 @@
+import type { Prisma } from "@prisma/client";
 import { db } from "@/server/db";
 import { Ctx } from "@/server/auth/auth";
+
+/** Anything that can write an audit row: the shared client or a transaction client. */
+type AuditClient = Pick<Prisma.TransactionClient, "auditLog">;
 
 interface AuditEntry {
   action: string;
@@ -10,8 +14,12 @@ interface AuditEntry {
   after?: unknown;
 }
 
-export async function logAudit(ctx: Ctx, entry: AuditEntry) {
-  await db.auditLog.create({
+/**
+ * Write one audit row. Pass a transaction client as `client` to make the row commit or roll back
+ * together with the change it describes.
+ */
+export async function logAudit(ctx: Ctx, entry: AuditEntry, client: AuditClient = db) {
+  await client.auditLog.create({
     data: {
       farmId: ctx.farmId,
       userId: ctx.userId,
@@ -19,8 +27,8 @@ export async function logAudit(ctx: Ctx, entry: AuditEntry) {
       entityType: entry.entityType,
       entityId: entry.entityId,
       summary: entry.summary,
-      before: entry.before ? JSON.stringify(entry.before) : null,
-      after: entry.after ? JSON.stringify(entry.after) : null,
+      before: entry.before != null ? JSON.stringify(entry.before) : null,
+      after: entry.after != null ? JSON.stringify(entry.after) : null,
     },
   });
 }

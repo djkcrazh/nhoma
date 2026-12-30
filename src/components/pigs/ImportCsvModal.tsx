@@ -20,23 +20,22 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Papa from "papaparse";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/Modal";
 import { importPigsAction } from "@/server/actions";
 import { Icon } from "@/components/ui/NhomaIcons";
 import { ImportEncodingPicker } from "./ImportEncodingPicker";
 import { ImportMappingStep } from "./ImportMappingStep";
-import type { RowResult } from "@/lib/import/validate";
+import type { ImportRowMeta, RowResult } from "@/lib/import/validate";
 import {
-  IMPORT_COLUMNS,
+  CORE_IMPORT_COLUMNS,
   IMPORT_TEMPLATE_CSV,
   MAX_IMPORT_PAYLOAD_BYTES,
   MAX_IMPORT_ROWS,
 } from "@/lib/import/columns";
 import { decodeCsvBytes, isLegacyEncoding, type CsvEncoding, type LegacyCsvEncoding } from "@/lib/import/decode";
-import { hasValueSource, isDateOrderSensitive, type ImportMapping } from "@/lib/import/mapping";
-import { cleanRecords } from "@/lib/import/parse";
+import { DATE_FIELDS, hasValueSource, isDateOrderSensitive, type ImportMapping } from "@/lib/import/mapping";
+import { parseCsvText } from "@/lib/import/parse";
 import { suggestMapping, type MappingSuggestion } from "@/lib/import/suggest";
 
 interface Report {
@@ -45,12 +44,15 @@ interface Report {
   invalid: number;
   results: RowResult[];
   imported: number;
+  /** Things that went wrong AFTER the pigs were saved. The import itself worked. */
+  warnings?: string[];
 }
 
 /** What the server reported, plus the exact input it was computed from, so "Import" writes what was reviewed. */
 interface CheckedReport extends Report {
   mapping: ImportMapping;
   records: Record<string, string>[];
+  meta: ImportRowMeta[];
 }
 
 type Step = "pick" | "map" | "report";
@@ -68,6 +70,7 @@ export function ImportCsvModal({
   const [step, setStep] = useState<Step>("pick");
   const [headers, setHeaders] = useState<string[]>([]);
   const [records, setRecords] = useState<Record<string, string>[]>([]);
+  const [meta, setMeta] = useState<ImportRowMeta[]>([]); // where each record sat in the file (line number, extra cells)
   const [mapping, setMapping] = useState<ImportMapping | null>(null);
   const [dateHint, setDateHint] = useState<MappingSuggestion["dateHint"]>();
   const [numberHint, setNumberHint] = useState<MappingSuggestion["numberHint"]>();
@@ -82,6 +85,7 @@ export function ImportCsvModal({
     setStep("pick");
     setHeaders([]);
     setRecords([]);
+    setMeta([]);
     setMapping(null);
     setDateHint(undefined);
     setNumberHint(undefined);
@@ -93,12 +97,12 @@ export function ImportCsvModal({
   }
 
   /** Dry run: validates every row against the mapping and writes nothing. */
-  async function runDryRun(recs: Record<string, string>[], m: ImportMapping) {
+  async function runDryRun(recs: Record<string, string>[], m: ImportMapping, rowMeta: ImportRowMeta[]) {
     setBusy(true);
     try {
-      const r = await importPigsAction(recs, m, true);
+      const r = await importPigsAction(recs, m, true, rowMeta);
       if (r.ok) {
-        setReport({ ...(r.data as Report), mapping: m, records: recs });
+        setReport({ ...(r.data as Report), mapping: m, records: recs, meta: rowMeta });
         setStep("report");
       } else setError(r.error);
     } catch (e) {
@@ -134,19 +138,16 @@ export function ImportCsvModal({
   /** Decode -> parse -> suggest a mapping -> dry run or mapping screen. Shared by a new file and an encoding change. */
   async function processBytes(raw: Uint8Array, encodingOverride?: LegacyCsvEncoding) {
     const decoded = decodeCsvBytes(raw, encodingOverride);
-    const parsed = Papa.parse<Record<string, string>>(decoded.text, {
-      header: true,
-      skipEmptyLines: "greedy",
-      transformHeader: (h) => h.trim(),
-    });
-
-    const quoteError = parsed.errors.find((e) => e.type === "Quotes");
-    if (quoteError) {
-      setError(`The file has a formatting problem near row ${(quoteError.row ?? 0) + 2}: ${quoteError.message}. Check for an unclosed quote.`);
+    // Parse, keeping each row's real line number. A formatting problem the reader cannot get past
+    // (an unclosed quote, anything it does not recognise as harmless) stops the import here; rows with
+    // too many cells are NOT dropped quietly: they are marked and reported row by row.
+    const parsed = parseCsvText(decoded.text);
+    if (parsed.blockingErrors.length > 0) {
+      setError(parsed.blockingErrors[0]);
       return;
     }
-    const fileHeaders = (parsed.meta.fields ?? []).filter(Boolean);
-    const rows = cleanRecords(parsed.data); // drops Papa's __parsed_extra on ragged rows
+    const fileHeaders = parsed.headers;
+    const rows = parsed.records;
     if (fileHeaders.length === 0 || rows.length === 0) {
       setError("No data rows found. The first row should be the column names, followed by one pig per row.");
       return;
@@ -163,13 +164,14 @@ export function ImportCsvModal({
     const suggestion = suggestMapping(fileHeaders, rows);
     setHeaders(fileHeaders);
     setRecords(rows);
+    setMeta(parsed.meta);
     setMapping(suggestion.mapping);
     setDateHint(suggestion.dateHint);
     setNumberHint(suggestion.numberHint);
     setEncoding(decoded.encoding);
     // Fully matched files (including the default template) skip straight to
     // the validation report; anything uncertain goes to the mapping screen.
-    if (suggestion.unresolved.length === 0) await runDryRun(rows, suggestion.mapping);
+    if (suggestion.unresolved.length === 0) await runDryRun(rows, suggestion.mapping, parsed.meta);
     else setStep("map");
   }
 
@@ -195,13 +197,15 @@ export function ImportCsvModal({
     setBusy(true);
     try {
       // Send exactly what the report was computed from, not whatever the screen holds now.
-      const r = await importPigsAction(report.records, report.mapping, false);
+      const r = await importPigsAction(report.records, report.mapping, false, report.meta);
       if (!r.ok) {
         toast.error(r.error);
         return;
       }
       const rep = r.data as Report;
       toast.success(`Imported ${rep.imported} pigs${rep.invalid ? ` — ${rep.invalid} rows skipped` : ""}`);
+      // The pigs are saved; a follow-up step may still have failed. Say so, but do not call it a failure.
+      for (const w of rep.warnings ?? []) toast.warning(w);
       router.refresh();
       onOpenChange(false);
       reset();
@@ -272,7 +276,11 @@ export function ImportCsvModal({
               <Icon.File className="nhoma-icon text-ink-faint" size={30} />
               <span className="text-sm font-semibold">Choose a CSV file</span>
               <span className="text-xs text-ink-faint">
-                Any column names work: you&apos;ll match them to Nhoma&apos;s fields ({IMPORT_COLUMNS.join(", ")})
+                Any column names work: you&apos;ll match them to Nhoma&apos;s fields ({CORE_IMPORT_COLUMNS.join(", ")}; optional: name,
+                status, soldAt, diedAt, breedingStock, readyForCrossing)
+              </span>
+              <span className="text-xs text-ink-faint">
+                A file exported from Nhoma imports as it is. Exports hold the current weight only: weight history and notes are not included.
               </span>
               <input
                 type="file"
@@ -298,7 +306,7 @@ export function ImportCsvModal({
             dateHint={dateHint}
             numberHint={numberHint}
             onChange={setMapping}
-            onContinue={() => runDryRun(records, mapping)}
+            onContinue={() => runDryRun(records, mapping, meta)}
             onBack={reset}
             busy={busy}
             />
@@ -321,7 +329,7 @@ export function ImportCsvModal({
                 {report.invalid} with errors
               </span>
             )}
-            {hasValueSource(report.mapping.fields.dateOfBirth) && isDateOrderSensitive(report.mapping.transforms.dateFormat) && (
+            {DATE_FIELDS.some((f) => hasValueSource(report.mapping.fields[f])) && isDateOrderSensitive(report.mapping.transforms.dateFormat) && (
               <span className="status-badge status-badge--neutral" title="Change this with Edit column matching">
                 <span className="dot" />
                 dates read {report.mapping.transforms.dateFormat.startsWith("dd") ? "day first" : "month first"} ({report.mapping.transforms.dateFormat})
@@ -339,7 +347,7 @@ export function ImportCsvModal({
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Row</th>
+                  <th>Line</th>
                   <th>Tag</th>
                   <th>Result</th>
                 </tr>

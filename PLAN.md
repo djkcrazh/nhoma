@@ -1,6 +1,6 @@
 # Pig Farm Management Dashboard — Design & Architecture Plan
 
-Status: **awaiting approval** — no implementation code exists yet.
+Status: **historical design plan.** The app is implemented; where this plan and the code differ, the code and `AGENTS.md` win (for example: PostgreSQL only, open signup with a join code for workers, a per-farm litter number, one active pregnancy per sow).
 Author: Claude (senior full-stack design pass)
 Date: 2026-07-08
 

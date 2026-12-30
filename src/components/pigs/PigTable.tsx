@@ -10,13 +10,30 @@ import {
   VisibilityState,
 } from "@tanstack/react-table";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { EXPORT_HELP } from "@/lib/import/export-csv";
 import { toast } from "sonner";
 import { EnrichedPig } from "@/server/services/pig.service";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EarTag } from "@/components/ui/EarTag";
 import { ConfirmDialog } from "@/components/ui/Modal";
 import { useQuickAddStore } from "@/stores/quickAdd";
-import { bulkStatusAction, deletePigAction, markDeadAction, markSoldAction } from "@/server/actions";
+import {
+  bulkStatusAction,
+  deletePigAction,
+  markDeadAction,
+  markSoldAction,
+  restorePigAction,
+} from "@/server/actions";
+import { buildPigsQuery } from "@/lib/ui/pig-list-url";
+import {
+  effectiveSelection,
+  emptySelection,
+  viewKeyOf,
+  visibleSelectedIds,
+  withoutId,
+  type SelectionState,
+} from "@/lib/ui/selection";
+import { describeBulk } from "@/lib/ui/action-result";
 import { RecordWeightModal } from "./RecordWeightModal";
 import { RecordCrossingModal } from "@/components/breeding/RecordCrossingModal";
 import { ImportCsvModal } from "./ImportCsvModal";
@@ -45,6 +62,25 @@ interface Params {
   breed: string;
   sort: string;
   closed: boolean;
+  /** Admin: the removed-pigs view. */
+  removed: boolean;
+  /** pageSize exactly as it is in the address ("" when absent): kept on every navigation. */
+  pageSizeParam: string;
+  /** The page the address asked for (the server may have clamped it to `page`). */
+  requestedPage: number;
+}
+
+const PAGE_SIZES = [10, 25, 50, 100];
+
+/** Column visibility is stored as { columnId: boolean }; anything else in storage is ignored. */
+function readStoredColumns(): VisibilityState {
+  try {
+    const raw = JSON.parse(localStorage.getItem("pig-table-cols") ?? "{}");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === "boolean")) as VisibilityState;
+  } catch {
+    return {};
+  }
 }
 
 export function PigTable({
@@ -55,6 +91,7 @@ export function PigTable({
   pageSize,
   breeds,
   isAdmin,
+  gestationDays,
   params,
 }: {
   data: EnrichedPig[];
@@ -64,22 +101,23 @@ export function PigTable({
   pageSize: number;
   breeds: string[];
   isAdmin: boolean;
+  /** The farm's gestation length (a setting), for "day N of M". */
+  gestationDays: number;
   params: Params;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const openQuickAdd = useQuickAddStore((s) => s.open);
 
-  const [search, setSearch] = useState(params.search);
-  const [rowSelection, setRowSelection] = useState({});
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(() => {
-    if (typeof window === "undefined") return {};
-    try {
-      return JSON.parse(localStorage.getItem("pig-table-cols") ?? "{}");
-    } catch {
-      return {};
-    }
-  });
+  // The search box shows what is being typed until the address catches up with it.
+  const [draft, setDraft] = useState<{ base: string; text: string } | null>(null);
+  const searchValue = draft && draft.base === params.search ? draft.text : params.search;
+  // Selected rows belong to ONE view; see src/lib/ui/selection.ts.
+  const [selection, setSelection] = useState<SelectionState>(emptySelection);
+  // Read after mount (never in the initial state): the server cannot see localStorage, so reading
+  // it while rendering made the first client render differ from the server's HTML.
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const [colsLoaded, setColsLoaded] = useState(false);
   const [weighPig, setWeighPig] = useState<EnrichedPig | null>(null);
   const [crossPig, setCrossPig] = useState<EnrichedPig | null>(null);
   const [confirm, setConfirm] = useState<{
@@ -89,31 +127,52 @@ export function PigTable({
     action: () => Promise<void>;
   } | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+  const confirmInFlight = useRef(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    localStorage.setItem("pig-table-cols", JSON.stringify(columnVisibility));
-  }, [columnVisibility]);
+    const t = setTimeout(() => {
+      setColumnVisibility(readStoredColumns());
+      setColsLoaded(true);
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
-  function setParam(patch: Record<string, string | undefined>) {
-    const sp = new URLSearchParams();
-    const merged = {
-      search: params.search,
-      quick: params.quick,
-      breed: params.breed,
-      sort: params.sort,
-      closed: params.closed ? "1" : "",
-      ...patch,
-    };
-    for (const [k, v] of Object.entries(merged)) if (v) sp.set(k, v);
-    router.push(`${pathname}?${sp.toString()}`);
+  useEffect(() => {
+    if (colsLoaded) localStorage.setItem("pig-table-cols", JSON.stringify(columnVisibility));
+  }, [columnVisibility, colsLoaded]);
+
+  useEffect(() => () => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+  }, []);
+
+  // The newest address state, for the debounced search (its closure is 350 ms old when it fires).
+  const urlState = {
+    search: params.search,
+    quick: params.quick,
+    breed: params.breed,
+    sort: params.sort,
+    closed: params.closed ? "1" : "",
+    removed: params.removed ? "1" : "",
+    pageSize: params.pageSizeParam,
+    page: String(page),
+  };
+  const urlStateRef = useRef(urlState);
+  useEffect(() => {
+    urlStateRef.current = urlState;
+  });
+
+  /** Go to the Pigs page with `patch` applied: pageSize always stays, page resets to 1 unless set. */
+  function setParam(patch: Parameters<typeof buildPigsQuery>[1]) {
+    router.push(`${pathname}${buildPigsQuery(urlStateRef.current, patch)}`);
   }
 
   function onSearchChange(v: string) {
-    setSearch(v);
+    setDraft({ base: params.search, text: v });
     if (searchTimer.current) clearTimeout(searchTimer.current);
-    searchTimer.current = setTimeout(() => setParam({ search: v || undefined, page: undefined }), 350);
+    searchTimer.current = setTimeout(() => setParam({ search: v.trim() || undefined }), 350);
   }
 
   function toggleSort(field: string) {
@@ -231,7 +290,7 @@ export function PigTable({
             );
           return (
             <span className="font-tag text-xs text-breeding">
-              day {g.daysPregnant}/{114}
+              day {g.daysPregnant}/{gestationDays}
             </span>
           );
         },
@@ -279,11 +338,22 @@ export function PigTable({
         id: "actions",
         enableHiding: false,
         header: "",
-        cell: ({ row }) => <RowActions pig={row.original} />,
+        cell: ({ row }) =>
+          params.removed ? (
+            <button
+              className="btn btn-secondary btn-sm"
+              disabled={restoringId === row.original.id}
+              onClick={() => restore(row.original)}
+            >
+              {restoringId === row.original.id ? "Restoring…" : "Restore"}
+            </button>
+          ) : (
+            <RowActions pig={row.original} />
+          ),
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [params.sort, isAdmin]
+    [params.sort, isAdmin, gestationDays, params.removed, restoringId]
   );
 
   function RowActions({ pig }: { pig: EnrichedPig }) {
@@ -350,12 +420,14 @@ export function PigTable({
                   setConfirm({
                     title: `Remove ${pig.tagId} from the ledger?`,
                     message:
-                      "The pig is soft-deleted: lineage of its offspring is preserved, but it disappears from all lists.",
+                      "The pig is soft-deleted: lineage of its offspring is preserved, but it disappears from all lists. Its name and tag stay reserved, and an admin can restore it from Removed pigs.",
                     danger: true,
                     action: async () => {
                       const r = await deletePigAction(pig.id);
-                      if (r.ok) toast.success(`${pig.tagId} removed`);
-                      else toast.error(r.error);
+                      if (r.ok) {
+                        toast.success(`${pig.tagId} removed`);
+                        setSelection((sel) => withoutId(sel, pig.id)); // a removed row is no longer selected
+                      } else toast.error(r.error);
                       router.refresh();
                     },
                   })
@@ -370,47 +442,100 @@ export function PigTable({
     );
   }
 
+  async function restore(pig: EnrichedPig) {
+    setRestoringId(pig.id);
+    try {
+      const r = await restorePigAction(pig.id);
+      if (r.ok) toast.success("Restored. It is active again; mark it inactive if it should stay off the list.");
+      else toast.error(r.error);
+      router.refresh();
+    } catch {
+      toast.error("Could not restore the pig. Try again.");
+    } finally {
+      setRestoringId(null);
+    }
+  }
+
+  // The selection only counts rows on screen in THIS view (same search, filters, sort, page).
+  const visibleIds = data.map((p) => p.id);
+  const viewKey = viewKeyOf({
+    search: params.search,
+    quick: params.quick,
+    breed: params.breed,
+    sort: params.sort,
+    closed: params.closed,
+    removed: params.removed,
+    page,
+    pageSize,
+  });
+  const rowSelection = effectiveSelection(selection, viewKey, visibleIds);
+  const selectedIds = visibleSelectedIds(selection, viewKey, visibleIds);
+
   const table = useReactTable({
     data,
     columns,
     state: { rowSelection, columnVisibility },
-    onRowSelectionChange: setRowSelection,
+    onRowSelectionChange: (updater) => {
+      const next = typeof updater === "function" ? updater(rowSelection) : updater;
+      setSelection({ viewKey, ids: next as Record<string, boolean> });
+    },
     onColumnVisibilityChange: setColumnVisibility,
     getCoreRowModel: getCoreRowModel(),
     getRowId: (r) => r.id,
   });
 
-  const selectedIds = Object.keys(rowSelection);
-
   async function bulk(action: "SOLD" | "INACTIVE" | "DELETE") {
+    const ids = selectedIds; // visible, selected rows of this view only
+    if (ids.length === 0) return;
     const label = action === "SOLD" ? "mark sold" : action === "DELETE" ? "delete" : "mark inactive";
     setConfirm({
-      title: `${label[0].toUpperCase() + label.slice(1)} ${selectedIds.length} pigs?`,
+      title: `${label[0].toUpperCase() + label.slice(1)} ${ids.length} pig${ids.length === 1 ? "" : "s"}?`,
       message: `This will ${label} every selected pig. Pregnant sows will have their breeding closed.`,
       danger: action === "DELETE",
       action: async () => {
-        const r = await bulkStatusAction(selectedIds, action);
+        const r = await bulkStatusAction(ids, action);
         if (r.ok) {
-          toast.success(`${r.data.ok} updated${r.data.failed ? `, ${r.data.failed} failed` : ""}`);
-          setRowSelection({});
+          const text = describeBulk(r.data);
+          if (r.data.skipped.length || r.data.failures?.length) toast.warning(text);
+          else toast.success(text);
+          setSelection(emptySelection);
         } else toast.error(r.error);
         router.refresh();
       },
     });
   }
 
+  async function runConfirmed() {
+    if (!confirm || confirmInFlight.current) return;
+    confirmInFlight.current = true;
+    setConfirmBusy(true);
+    try {
+      await confirm.action();
+    } catch {
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      confirmInFlight.current = false;
+      setConfirmBusy(false);
+      setConfirm(null);
+    }
+  }
+
+  const filtersActive = !!(params.search || params.quick || params.breed || params.closed);
+  const pastEnd = data.length === 0 && total > 0; // a page beyond the last one
+  const clamped = params.requestedPage > page && !pastEnd;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold">Pigs</h1>
-          <p className="text-sm text-ink-soft">{total} on the ledger</p>
+          <h1 className="font-display text-2xl font-bold">{params.removed ? "Removed pigs" : "Pigs"}</h1>
+          <p className="text-sm text-ink-soft">{params.removed ? `${total} removed` : `${total} on the ledger`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button className="btn btn-secondary btn-sm" onClick={() => setImportOpen(true)}>
             Import CSV
           </button>
-          <a className="btn btn-secondary btn-sm" href="/api/pigs/export" download>
+          <a className="btn btn-secondary btn-sm" href="/api/pigs/export" download title={EXPORT_HELP}>
             Export CSV
           </a>
           <DropdownMenu.Root>
@@ -452,18 +577,22 @@ export function PigTable({
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint">
               <Icon.Search size={16} />
             </span>
+            <label htmlFor="pig-search" className="sr-only">Search pigs</label>
             <input
+              id="pig-search"
+              type="search"
               className="input"
               style={{ paddingLeft: "2.5rem" }}
               placeholder="Search tag, breed, parent, note…"
-              value={search}
+              value={searchValue}
+              autoComplete="off"
               onChange={(e) => onSearchChange(e.target.value)}
             />
           </div>
           <select
             className="select w-44 max-sm:w-full"
             value={params.breed}
-            onChange={(e) => setParam({ breed: e.target.value || undefined, page: undefined })}
+            onChange={(e) => setParam({ breed: e.target.value || undefined })}
             aria-label="Filter by breed"
           >
             <option value="">All breeds</option>
@@ -471,12 +600,26 @@ export function PigTable({
               <option key={b} value={b}>{b}</option>
             ))}
           </select>
+          {isAdmin && (
+            <button
+              type="button"
+              aria-pressed={params.removed}
+              className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors max-sm:w-full ${
+                params.removed
+                  ? "border-accent bg-accent-soft text-accent"
+                  : "border-rule-strong text-ink-soft hover:border-ink-faint hover:text-ink"
+              }`}
+              onClick={() => setParam({ removed: params.removed ? undefined : "1" })}
+            >
+              Removed pigs
+            </button>
+          )}
           <label className="flex items-center gap-2 whitespace-nowrap text-sm text-ink-soft max-sm:w-full">
             <input
               type="checkbox"
               className="checkbox"
               checked={params.closed}
-              onChange={(e) => setParam({ closed: e.target.checked ? "1" : undefined, page: undefined })}
+              onChange={(e) => setParam({ closed: e.target.checked ? "1" : undefined })}
             />
             Include sold / inactive / deceased
           </label>
@@ -485,12 +628,13 @@ export function PigTable({
           {QUICK_FILTERS.map((f) => (
             <button
               key={f.key}
+              aria-pressed={params.quick === f.key}
               className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
                 params.quick === f.key
                   ? "border-accent bg-accent-soft text-accent"
                   : "border-rule-strong text-ink-soft hover:border-ink-faint hover:text-ink"
               }`}
-              onClick={() => setParam({ quick: f.key || undefined, page: undefined })}
+              onClick={() => setParam({ quick: f.key || undefined })}
             >
               {f.label}
             </button>
@@ -499,7 +643,7 @@ export function PigTable({
       </div>
 
       {/* Bulk bar */}
-      {selectedIds.length > 0 && (
+      {!params.removed && selectedIds.length > 0 && (
         <div className="card flex flex-wrap items-center gap-3 border-accent bg-accent-soft px-4 py-2.5 fade-up">
           <span className="text-sm font-semibold text-accent">{selectedIds.length} selected</span>
           <div className="ml-auto flex gap-2">
@@ -508,9 +652,15 @@ export function PigTable({
             {isAdmin && (
               <button className="btn btn-danger btn-sm" onClick={() => bulk("DELETE")}>Delete</button>
             )}
-            <button className="btn btn-ghost btn-sm" onClick={() => setRowSelection({})}>Clear</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setSelection(emptySelection)}>Clear</button>
           </div>
         </div>
+      )}
+
+      {clamped && (
+        <p className="rounded-lg bg-sunken px-4 py-2 text-sm text-ink-soft" role="status">
+          Page {params.requestedPage} does not exist, so page {page} is shown.
+        </p>
       )}
 
       {/* Table */}
@@ -529,10 +679,35 @@ export function PigTable({
             {table.getRowModel().rows.length === 0 ? (
               <tr>
                 <td colSpan={table.getVisibleFlatColumns().length} className="py-14 text-center">
-                  <p className="text-ink-faint">No pigs match this view.</p>
-                  <button className="btn btn-primary btn-sm mt-3" onClick={() => openQuickAdd()}>
-                    <Icon.Plus size={14} /> Add your first pig
-                  </button>
+                  {pastEnd ? (
+                    <>
+                      <p className="text-ink-faint">
+                        Page {params.requestedPage} is past the end. There {pageCount === 1 ? "is" : "are"} {pageCount} page{pageCount === 1 ? "" : "s"}.
+                      </p>
+                      <button className="btn btn-secondary btn-sm mt-3" onClick={() => setParam({ page: String(Math.max(pageCount, 1)) })}>
+                        Go to the last page
+                      </button>
+                    </>
+                  ) : params.removed ? (
+                    <p className="text-ink-faint">No removed pigs.</p>
+                  ) : filtersActive ? (
+                    <>
+                      <p className="text-ink-faint">No pigs match this view.</p>
+                      <button
+                        className="btn btn-secondary btn-sm mt-3"
+                        onClick={() => setParam({ search: undefined, quick: undefined, breed: undefined, closed: undefined })}
+                      >
+                        Clear filters
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-ink-faint">No pigs on the ledger yet.</p>
+                      <button className="btn btn-primary btn-sm mt-3" onClick={() => openQuickAdd()}>
+                        <Icon.Plus size={14} /> Add your first pig
+                      </button>
+                    </>
+                  )}
                 </td>
               </tr>
             ) : (
@@ -557,10 +732,10 @@ export function PigTable({
           <select
             className="select w-28"
             value={pageSize}
-            onChange={(e) => setParam({ pageSize: e.target.value, page: undefined })}
+            onChange={(e) => setParam({ pageSize: e.target.value })}
             aria-label="Rows per page"
           >
-            {[10, 25, 50, 100].map((n) => (
+            {(PAGE_SIZES.includes(pageSize) ? PAGE_SIZES : [...PAGE_SIZES, pageSize].sort((a, b) => a - b)).map((n) => (
               <option key={n} value={n}>{n} / page</option>
             ))}
           </select>
@@ -582,6 +757,7 @@ export function PigTable({
           open
           onOpenChange={(o) => !o && setCrossPig(null)}
           presetSow={{ id: crossPig.id, tagId: crossPig.tagId }}
+          gestationDays={gestationDays}
         />
       )}
       {confirm && (
@@ -593,12 +769,7 @@ export function PigTable({
           danger={confirm.danger}
           busy={confirmBusy}
           confirmLabel="Yes, continue"
-          onConfirm={async () => {
-            setConfirmBusy(true);
-            await confirm.action();
-            setConfirmBusy(false);
-            setConfirm(null);
-          }}
+          onConfirm={runConfirmed}
         />
       )}
       <ImportCsvModal open={importOpen} onOpenChange={setImportOpen} />

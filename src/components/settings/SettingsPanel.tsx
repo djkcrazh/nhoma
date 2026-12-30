@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { FarmSettings } from "@/lib/domain/types";
@@ -41,9 +41,10 @@ const THRESHOLD_FIELDS: {
   { key: "marketMinAgeDays", label: "Market age", unit: "days", help: "Minimum age before a pig counts as market ready" },
   { key: "breedingMinWeightKgFemale", label: "Breeding weight (sows)", unit: "kg", help: "Minimum weight before a sow is breeding-eligible" },
   { key: "breedingMinAgeDaysFemale", label: "Breeding age (sows)", unit: "days", help: "Minimum age before a sow is breeding-eligible" },
+  { key: "gestationDays", label: "Gestation days", unit: "days", help: "Default 114 (3 months, 3 weeks, 3 days). Allowed: 100 to 130" },
   { key: "pigletMaxAgeDays", label: "Piglet cutoff", unit: "days", help: "Pigs younger than this show as piglets" },
   { key: "staleWeightDays", label: "Stale weight alert", unit: "days", help: "Warn when a pig hasn't been weighed for this long" },
-  { key: "overdueGraceDays", label: "Overdue grace", unit: "days", help: "Days past 114 before a pregnancy is flagged overdue" },
+  { key: "overdueGraceDays", label: "Overdue grace", unit: "days", help: "Days past the gestation length before a pregnancy is flagged overdue" },
 ];
 
 export function SettingsPanel({
@@ -136,7 +137,8 @@ export function SettingsPanel({
       <section className="card p-5">
         <h2 className="mb-1 font-display text-base font-bold">Automation thresholds</h2>
         <p className="mb-4 text-sm text-ink-soft">
-          Gestation is fixed at <span className="font-tag font-semibold">114 days</span>.
+          Gestation is <span className="font-tag font-semibold">{settings.gestationDays} days</span> on this farm
+          (set below).
         </p>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {THRESHOLD_FIELDS.map((f) => (
@@ -175,9 +177,15 @@ export function SettingsPanel({
           <span className="ear-tag ear-tag--neutral font-tag text-base tracking-widest">{code}</span>
           <button
             className="btn btn-secondary btn-sm"
-            onClick={() => {
-              navigator.clipboard.writeText(code);
-              toast.success("Join code copied");
+            onClick={async () => {
+              // Say "copied" only if the browser really accepted the write (it refuses on plain http,
+              // without permission, or when the page is not focused).
+              try {
+                await navigator.clipboard.writeText(code);
+                toast.success("Join code copied");
+              } catch {
+                toast.error("Could not copy. Select the code and copy it by hand.");
+              }
             }}
           >
             Copy
@@ -423,9 +431,12 @@ function UserModal({ user, onClose }: { user: UserRow | null; onClose: () => voi
   const [role, setRole] = useState(user?.role ?? "FARM_USER");
   const [isActive, setIsActive] = useState(user?.isActive ?? true);
   const [busy, setBusy] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const uid = useId();
 
   async function submit() {
     setBusy(true);
+    setEmailError(null);
     const res = user
       ? await updateUserAction({
           userId: user.id,
@@ -438,7 +449,9 @@ function UserModal({ user, onClose }: { user: UserRow | null; onClose: () => voi
       : await createUserAction({ name, email, password, role });
     setBusy(false);
     if (!res.ok) {
-      toast.error(res.error);
+      // A taken email is shown next to the field it is about, not as a generic toast.
+      if (res.code === "DUPLICATE_EMAIL") setEmailError(res.error);
+      else toast.error(res.error);
       return;
     }
     toast.success(user ? "User updated" : `Invited ${name}`);
@@ -450,31 +463,52 @@ function UserModal({ user, onClose }: { user: UserRow | null; onClose: () => voi
     <Modal open onOpenChange={(o) => !o && onClose()} title={user ? `Edit ${user.name}` : "Add user"}>
       <div className="space-y-4">
         <div>
-          <label className="field-label">Name</label>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+          <label className="field-label" htmlFor={`${uid}-name`}>Name</label>
+          <input id={`${uid}-name`} className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
         <div>
-          <label className="field-label">Email</label>
-          <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div>
-          <label className="field-label">{user ? "New password (leave blank to keep)" : "Password"}</label>
+          <label className="field-label" htmlFor={`${uid}-email`}>Email</label>
           <input
+            id={`${uid}-email`}
+            className="input"
+            type="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setEmailError(null);
+            }}
+            aria-invalid={emailError ? true : undefined}
+            aria-describedby={emailError ? `${uid}-email-error` : undefined}
+          />
+          {emailError && (
+            <p id={`${uid}-email-error`} role="alert" className="mt-1 text-sm text-overdue">
+              {emailError}
+            </p>
+          )}
+        </div>
+        <div>
+          <label className="field-label" htmlFor={`${uid}-password`}>
+            {user ? "New password (leave blank to keep)" : "Password"}
+          </label>
+          <input
+            id={`${uid}-password`}
             className="input"
             type="password"
+            autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="At least 8 characters"
           />
         </div>
         <div>
-          <span className="field-label">Role</span>
-          <div className="grid grid-cols-2 gap-2">
+          <span className="field-label" id={`${uid}-role`}>Role</span>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby={`${uid}-role`}>
             {(["FARM_USER", "ADMIN"] as const).map((r) => (
               <button
                 key={r}
                 type="button"
                 className={`btn ${role === r ? "btn-primary" : "btn-secondary"}`}
+                aria-pressed={role === r}
                 onClick={() => setRole(r)}
               >
                 {r === "ADMIN" ? "Admin" : "Farm user"}

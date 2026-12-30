@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import Papa from "papaparse";
 import { requireCtx } from "@/server/auth/auth";
 import { exportAnalyticsSummary } from "@/server/services/stats.service";
+import { exportFailure } from "@/lib/import/export-csv";
 
 export async function GET() {
   try {
@@ -14,7 +15,10 @@ export async function GET() {
         "Content-Disposition": `attachment; filename="analytics-${new Date().toISOString().slice(0, 10)}.csv"`,
       },
     });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (e) {
+    // 401 only when nobody is signed in, 403 for a permission error, 500 for anything else.
+    const { status, message } = exportFailure(e);
+    if (status === 500) console.error("Analytics export failed:", e);
+    return NextResponse.json({ error: message }, { status });
   }
 }

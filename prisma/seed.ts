@@ -4,10 +4,26 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { ordinalToName } from "../src/lib/domain/names";
+import { utcMidnight } from "../src/lib/domain/dates";
+import { isLocalDatabaseUrl, databaseHostForMessage } from "../src/lib/local-database";
+
+// The seed creates accounts with well-known passwords (admin@farm.local / admin1234), so it must
+// never run against a real database by accident. Runs BEFORE any database access.
+// Set ALLOW_SEED=1 to seed a non-local database on purpose (a throwaway or staging one).
+if (!isLocalDatabaseUrl(process.env.DATABASE_URL) && process.env.ALLOW_SEED !== "1") {
+  console.error(
+    `Refusing to seed: DATABASE_URL points at "${databaseHostForMessage(process.env.DATABASE_URL)}", not a local database. ` +
+      `The seed creates demo accounts with public passwords. Set ALLOW_SEED=1 to override.`,
+  );
+  process.exit(2);
+}
 
 const db = new PrismaClient();
 const DAY = 86_400_000;
-const daysAgo = (n: number) => new Date(Date.now() - n * DAY);
+/** A moment N days ago (for createdAt-style timestamps). */
+const tsAgo = (n: number) => new Date(Date.now() - n * DAY);
+/** A calendar day N days ago, as midnight UTC (birth, weighing, crossing, sale dates). */
+const daysAgo = (n: number) => utcMidnight(tsAgo(n));
 
 async function main() {
   const farm = await db.farm.upsert({
@@ -84,7 +100,7 @@ async function main() {
         status: opts.status ?? "HEALTHY",
         soldAt: opts.soldAt,
         diedAt: opts.diedAt,
-        createdAt: daysAgo(Math.min(opts.ageDays, 400)),
+        createdAt: tsAgo(Math.min(opts.ageDays, 400)),
       },
     });
     let lastId: string | null = null;
@@ -118,8 +134,16 @@ async function main() {
   const pastBreeding = await db.breeding.create({
     data: { farmId: farm.id, sowId: sow4.id, boarId: boar1.id, crossingDate: daysAgo(160), status: "FARROWED" },
   });
-  const litter = await db.litter.create({
-    data: { farmId: farm.id, breedingId: pastBreeding.id, farrowedAt: daysAgo(45), bornAlive: 9, stillborn: 1 },
+  // Allocate the litter number from the farm's counter, as farrowing does in the app.
+  const litter = await db.$transaction(async (tx) => {
+    const { litterSeq } = await tx.farm.update({
+      where: { id: farm.id },
+      data: { litterSeq: { increment: 1 } },
+      select: { litterSeq: true },
+    });
+    return tx.litter.create({
+      data: { farmId: farm.id, number: litterSeq, breedingId: pastBreeding.id, farrowedAt: daysAgo(45), bornAlive: 9, stillborn: 1 },
+    });
   });
   // And one failed breeding for success-rate stats
   await db.breeding.create({

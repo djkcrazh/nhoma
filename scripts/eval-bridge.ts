@@ -25,9 +25,8 @@
  *   echo '{"ops":[{"id":"x","op":"default"}]}' | npx tsx scripts/eval-bridge.ts
  */
 import { readFileSync } from "node:fs"; // read all of stdin (file descriptor 0)
-import Papa from "papaparse"; // the same CSV parser the browser upload uses
 import { decodeCsvBytes } from "@/lib/import/decode";
-import { cleanRecords } from "@/lib/import/parse";
+import { parseCsvText } from "@/lib/import/parse";
 import { applyMapping, defaultMapping, importMappingSchema } from "@/lib/import/mapping";
 import { checkMapping, mappingWarnings, suggestMapping } from "@/lib/import/suggest";
 import { validateImportRows } from "@/lib/import/validate";
@@ -50,17 +49,17 @@ function run(op: Op): unknown {
     case "read": {
       // 1. bytes -> text. Python: data = bytes.fromhex(hex); text = decode(data)
       const decoded = decodeCsvBytes(Uint8Array.from(Buffer.from(op.bytesHex, "hex")));
-      // 2. text -> list of dicts, the same options the upload modal passes to PapaParse.
-      const parsed = Papa.parse<Record<string, unknown>>(decoded.text, {
-        header: true,
-        skipEmptyLines: "greedy",
-        transformHeader: (h) => h.trim(),
-      });
+      // 2. text -> list of dicts, by the same parser the upload modal uses (it also tracks each row's line
+      //    and marks rows with extra cells, which the importer reports row by row).
+      const parsed = parseCsvText(decoded.text);
       return {
         encoding: decoded.encoding,
-        headers: (parsed.meta.fields ?? []).filter(Boolean),
-        records: cleanRecords(parsed.data), // drops the parser's "extra cells" bookkeeping key
-        quoteErrors: parsed.errors.filter((e) => e.type === "Quotes").length,
+        headers: parsed.headers,
+        records: parsed.records,
+        // Formatting problems that would stop the upload (an unclosed quote...). Kept under its old name too.
+        quoteErrors: parsed.blockingErrors.length,
+        blockingErrors: parsed.blockingErrors,
+        rowMeta: parsed.meta,
       };
     }
     case "default":

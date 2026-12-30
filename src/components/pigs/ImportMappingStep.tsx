@@ -17,8 +17,9 @@
 // =============================================================================
 
 import { useMemo } from "react";
-import { IMPORT_COLUMNS, REQUIRED_IMPORT_COLUMNS, type ImportColumn } from "@/lib/import/columns";
+import { IDENTITY_COLUMNS, REQUIRED_IMPORT_COLUMNS, type ImportColumn } from "@/lib/import/columns";
 import {
+  DATE_FIELDS,
   DATE_FORMATS,
   applyMapping,
   castratedResolver,
@@ -56,7 +57,32 @@ const FIELD_LABELS: Record<ImportColumn, string> = {
   fatherTagId: "Father's tag",
   castrated: "Castrated",
   notes: "Notes",
+  name: "Name (a pig may have a name and no tag)",
+  status: "Status (active, sold, dead, inactive)",
+  soldAt: "Date sold",
+  diedAt: "Date died",
+  breedingStock: "Breeding stock (yes/no)",
+  readyForCrossing: "Ready for crossing (yes/no)",
 };
+
+/** The order the fields are shown in: the pig's identity first, then the optional lifecycle columns last. */
+const FIELD_ORDER: readonly ImportColumn[] = [
+  "tagId",
+  "name",
+  "breed",
+  "sex",
+  "dateOfBirth",
+  "weightKg",
+  "motherTagId",
+  "fatherTagId",
+  "castrated",
+  "notes",
+  "status",
+  "soldAt",
+  "diedAt",
+  "breedingStock",
+  "readyForCrossing",
+];
 
 const MAX_VALUES_SHOWN = 30;
 
@@ -73,7 +99,9 @@ function describeProblem(p: MappingProblem, format: DateFormat, numberFormat: Nu
     case "missingField":
       return p.field === "breed"
         ? "Choose a breed column, or type a breed to use for every pig."
-        : `Choose which column holds the ${FIELD_LABELS[p.field].toLowerCase()}.`;
+        : p.field === "tagId"
+          ? "Choose a column for the pig ID (tag) or for the name: every pig needs one of them."
+          : `Choose which column holds the ${FIELD_LABELS[p.field].toLowerCase()}.`;
     case "unknownColumn":
       return `The column “${p.source}” is not in your file. Choose a column for ${FIELD_LABELS[p.field].toLowerCase()}.`;
     case "confirmDateOrder":
@@ -156,10 +184,13 @@ export function ImportMappingStep({
   const problems = useMemo(() => checkMapping(mapping, records, headers), [mapping, records, headers]);
   const warnings = useMemo(() => mappingWarnings(mapping, records), [mapping, records]);
   const preview = useMemo(() => applyMapping(records.slice(0, 3), mapping).rows, [records, mapping]);
+  const showName = hasValueSource(mapping.fields.name);
+  const showStatus = ["status", "soldAt", "diedAt"].some((f) => hasValueSource(mapping.fields[f as "status"]));
 
   const sexSource = mapping.fields.sex?.source;
   // A date or weight can come from a column OR a default value; either way it is read (and must be confirmed).
-  const dateActive = hasValueSource(mapping.fields.dateOfBirth);
+  const dateActive = DATE_FIELDS.some((f) => hasValueSource(mapping.fields[f]));
+  const dateCellsOf = (r: Record<string, unknown>) => DATE_FIELDS.map((f) => effectiveCell(r, mapping.fields[f])).filter(Boolean);
   const weightActive = hasValueSource(mapping.fields.weightKg);
   const castratedSource = mapping.fields.castrated?.source;
   const format = mapping.transforms.dateFormat;
@@ -190,14 +221,15 @@ export function ImportMappingStep({
   // Dates that read differently day-first vs month-first make the best examples for the confirmation.
   const orderExamples = useMemo(() => {
     if (!dateActive || !alternative) return [];
-    const cells = records.map((r) => effectiveCell(r, mapping.fields.dateOfBirth)).filter(Boolean);
+    const cells = records.flatMap(dateCellsOf);
     const differing = cells.filter((d) => {
       const a = parseDate(d, format);
       const b = parseDate(d, alternative);
       return a && b && a !== b;
     });
     return [...new Set(differing.length > 0 ? differing : cells)].slice(0, 2);
-  }, [records, dateActive, mapping.fields.dateOfBirth, format, alternative]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [records, dateActive, mapping.fields, format, alternative]);
 
   // Weights that read differently under each convention make the best examples for the confirmation.
   const numberExamples = useMemo(
@@ -212,8 +244,9 @@ export function ImportMappingStep({
   const kgText = (n: number | null) => (n === null ? "not a valid number" : `${n} ${mapping.transforms.weightUnit}`);
 
   const dateSamples = useMemo(
-    () => (dateActive ? records.map((r) => effectiveCell(r, mapping.fields.dateOfBirth)).filter(Boolean).slice(0, 3) : []),
-    [records, dateActive, mapping.fields.dateOfBirth],
+    () => (dateActive ? records.flatMap(dateCellsOf).slice(0, 3) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [records, dateActive, mapping.fields],
   );
 
   const setField = (field: ImportColumn, source: string | null) =>
@@ -222,7 +255,7 @@ export function ImportMappingStep({
       fields: { ...mapping.fields, [field]: { ...mapping.fields[field], source } },
       // A different date column may follow a different convention, so ask again.
       transforms:
-        field === "dateOfBirth"
+        (DATE_FIELDS as readonly string[]).includes(field)
           ? { ...mapping.transforms, dateFormatConfirmed: false }
           : field === "weightKg"
             ? { ...mapping.transforms, numberFormatConfirmed: false }
@@ -285,8 +318,11 @@ export function ImportMappingStep({
       {/* Locked while the check runs: the report must describe exactly the mapping that gets imported. */}
       <fieldset disabled={busy} className="min-w-0 space-y-5">
         <div className="grid gap-3 sm:grid-cols-2">
-          {IMPORT_COLUMNS.map((field) => {
-            const required = (REQUIRED_IMPORT_COLUMNS as readonly string[]).includes(field);
+          {FIELD_ORDER.map((field) => {
+            // The tag ID is required unless the file has a name column instead: a pig needs one of the two.
+            const required =
+              (REQUIRED_IMPORT_COLUMNS as readonly string[]).includes(field) &&
+              !(IDENTITY_COLUMNS.includes(field) && IDENTITY_COLUMNS.some((c) => !!mapping.fields[c]?.source));
             const missing = problems.some((p) => (p.kind === "missingField" || p.kind === "unknownColumn") && p.field === field);
             return (
               <div key={field}>
@@ -517,7 +553,7 @@ export function ImportMappingStep({
               <table className="data-table">
                 <thead>
                   <tr>
-                    {["Tag", "Breed", "Sex", "Born", "Weight kg", "Castrated"].map((h) => (
+                    {["Tag", ...(showName ? ["Name"] : []), "Breed", "Sex", "Born", "Weight kg", "Castrated", ...(showStatus ? ["Status"] : [])].map((h) => (
                       <th key={h}>{h}</th>
                     ))}
                   </tr>
@@ -526,11 +562,15 @@ export function ImportMappingStep({
                   {preview.map((r, i) => (
                     <tr key={i}>
                       <td className="font-tag text-xs">{r.tagId || "—"}</td>
+                      {showName && <td className="text-xs">{r.name || "—"}</td>}
                       <td className="text-xs">{r.breed || "—"}</td>
                       <td className="text-xs">{r.sex || "—"}</td>
                       <td className="font-tag text-xs">{r.dateOfBirth ? (confirmed || !alternative ? r.dateOfBirth : `${r.dateOfBirth} (unconfirmed)`) : "—"}</td>
                       <td className="font-tag text-xs">{r.weightKg || "—"}</td>
                       <td className="text-xs">{r.castrated || "—"}</td>
+                      {showStatus && (
+                        <td className="text-xs">{[r.status, r.soldAt && `sold ${r.soldAt}`, r.diedAt && `died ${r.diedAt}`].filter(Boolean).join(", ") || "—"}</td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

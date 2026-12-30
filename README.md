@@ -6,7 +6,7 @@ readiness, alerts, and farm analytics. Built per [PLAN.md](./PLAN.md).
 
 ## Stack
 
-Next.js (App Router) · TypeScript · Python (evals) · Prisma + SQLite (dev) / PostgreSQL-ready ·
+Next.js (App Router) · TypeScript · Python (evals) · Prisma + PostgreSQL ·
 Auth.js credentials (bcrypt, JWT) · Zod · Tailwind v4 + Radix · TanStack
 Table/Query · Zustand · Recharts · PapaParse.
 
@@ -14,11 +14,24 @@ Table/Query · Zustand · Recharts · PapaParse.
 
 ```bash
 npm install
-npx prisma migrate dev   # creates prisma/dev.db
+export DATABASE_URL=postgresql://USER@localhost:5432/nhoma   # a local PostgreSQL database
+npx prisma migrate deploy   # applies prisma/migrations (use `migrate dev` while changing the schema)
 npx prisma db seed       # demo farm, users, herd
 npm run dev              # http://localhost:3000
 npm test                 # unit tests (Vitest), see "Testing" below
 ```
+
+The seed creates demo accounts with public passwords, so it only runs against a local database
+(`DATABASE_URL` host `localhost`, `127.0.0.1` or `::1`). To seed anything else, such as a throwaway
+staging database, set `ALLOW_SEED=1` on purpose. It refuses before it connects.
+A URL that carries a `host` or `hostaddr` query parameter (`...@localhost/db?host=...`) is not
+treated as local, because that parameter replaces the host in front of it.
+
+Environment: set `AUTH_SECRET` and `CRON_SECRET`. Off Vercel (a VM, Docker, any host behind a
+proxy) also set `AUTH_TRUST_HOST=true`, or Auth.js rejects every request with an untrusted host
+error; Vercel sets it for you. The daily cron route answers 401 without the right secret.
+Deploying a migration that changes data (such as the litter numbers one): see
+[docs/deploy/litter-numbers-migration.md](docs/deploy/litter-numbers-migration.md).
 
 Seeded accounts:
 
@@ -33,8 +46,8 @@ Three layers, from fastest to most realistic:
 
 | Layer | Command | Needs | Where it lives |
 |---|---|---|---|
-| **Unit tests** (Vitest) | `npm test` (or `npm run test:watch`) | nothing | `src/lib/import/*.test.ts` |
-| **Database check** of the real import | `npm run test:db` | a throwaway Postgres | `scripts/import-smoke.ts` |
+| **Unit tests** (Vitest) | `npm test` (or `npm run test:watch`) | nothing | `src/**/*.test.ts` (import, domain rules, validations, auth helpers, UI helpers) |
+| **Database checks** against real services | `npm run test:db` | a throwaway local Postgres (it refuses a non-local `DATABASE_URL`) | `scripts/import-smoke.ts`, then every `scripts/db-check-*.ts` (breeding, pigs, auth, import/export), including concurrency races |
 | **Manual UI check** with sample files | `npm run dev`, then Pigs, then Import CSV | the same Postgres | `tests/csv-samples/` (see its README for what to expect) |
 
 Run one file with `npx vitest run src/lib/import/suggest.test.ts`, or one test by name with `-t "date order"`.
@@ -58,19 +71,16 @@ docker rm -f nhoma-test-pg       # when you are done
 
 The database check creates its own farm on every run, so it never touches the seeded demo data.
 
-## New farms (invite-only)
+## New farms and joining a farm
 
-The app is multi-tenant: every table is scoped by `farmId`, so additional farms
-run fully isolated from the seeded trial farm. New farms are provisioned by
-redeeming a one-time invite code at `/onboarding`:
+Signup is open: anyone can create a farm at `/onboarding` and becomes its first `ADMIN`
+(`createFarmWithAdmin` in `src/server/services/farm.service.ts`). Workers join an existing
+farm at `/onboarding` with the farm's join code (an admin sees and regenerates it in Settings).
+Every table is scoped by `farmId`, so farms are fully isolated from each other.
 
-```bash
-npm run invite:create -- --note "Acme Farms" --expires-days 14
-```
-
-This prints a code and a shareable `/onboarding?code=...` link. Redeeming it
-creates a new `Farm` + first `ADMIN` user in one transaction
-(`src/server/services/farm.service.ts`) and marks the invite used.
+There is no rate limiting on sign-in, signup or joining yet (it needs infrastructure; see the
+TODOs in `auth.ts` and `farm.service.ts`). The older one-time invite flow (`FarmInvite`,
+`npm run invite:create`) is no longer part of signup and is unused.
 
 ## Architecture
 

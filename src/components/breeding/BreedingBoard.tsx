@@ -9,6 +9,7 @@ import { RecordCrossingModal } from "./RecordCrossingModal";
 import { FarrowModal } from "./FarrowModal";
 import { closeBreedingAction } from "@/server/actions";
 import { Icon } from "@/components/ui/NhomaIcons";
+import { formatDay } from "@/lib/domain/dates";
 
 export interface Pregnancy {
   id: string;
@@ -28,6 +29,8 @@ export interface Pregnancy {
 
 interface Litter {
   id: string;
+  number: number;
+  numberLabel: string;
   sowTag: string;
   farrowedAt: string;
   bornAlive: number;
@@ -42,18 +45,22 @@ interface CrossReadyPig {
   weightKg: number | null;
 }
 
+// A stored calendar day, shown as that day (UTC parts), the same on the server and in the browser.
 function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en", { month: "short", day: "numeric" });
+  return formatDay(iso, { month: "short", day: "numeric" }, "en");
 }
 
 export function BreedingBoard({
   pregnancies,
   litters,
   crossReady,
+  gestationDays,
 }: {
   pregnancies: Pregnancy[];
   litters: Litter[];
   crossReady: CrossReadyPig[];
+  /** The farm's gestation setting. */
+  gestationDays: number;
 }) {
   const router = useRouter();
   const [crossOpen, setCrossOpen] = useState(false);
@@ -101,7 +108,7 @@ export function BreedingBoard({
         <h2 className="mb-4 font-display text-base font-bold">Active pregnancies — due soonest first</h2>
         {pregnancies.length === 0 ? (
           <p className="rounded-lg bg-sunken px-4 py-8 text-center text-sm text-ink-faint">
-            No active pregnancies. Record a crossing to start the 114-day countdown.
+            No active pregnancies. Record a crossing to start the {gestationDays}-day countdown.
           </p>
         ) : (
           <div className="space-y-4">
@@ -204,9 +211,9 @@ export function BreedingBoard({
             </p>
           ) : (
             <div>
-              {litters.map((l, i) => (
+              {litters.map((l) => (
                 <div key={l.id} className="ledger-row">
-                  <span className="ledger-num">{String(litters.length - i).padStart(2, "0")}</span>
+                  <span className="ledger-num" style={{ minWidth: 48 }}>{l.numberLabel}</span>
                   <EarTag tagId={l.sowTag} />
                   <span className="text-sm">
                     <span className="font-tag font-semibold text-ok">{l.bornAlive}</span> alive
@@ -224,7 +231,7 @@ export function BreedingBoard({
 
       {/* Modals */}
       {crossOpen && (
-        <RecordCrossingModal open onOpenChange={setCrossOpen} presetSow={presetSow} />
+        <RecordCrossingModal open onOpenChange={setCrossOpen} presetSow={presetSow} gestationDays={gestationDays} />
       )}
       {farrowing && <FarrowModal pregnancy={farrowing} open onOpenChange={(o) => !o && setFarrowing(null)} />}
       {closing && (
@@ -238,12 +245,17 @@ export function BreedingBoard({
           confirmLabel="Mark failed"
           onConfirm={async () => {
             setBusy(true);
-            const res = await closeBreedingAction({ breedingId: closing.id, status: "FAILED" });
-            setBusy(false);
-            setClosing(null);
-            if (res.ok) toast.success(`${closing.sowTag}'s pregnancy closed`);
-            else toast.error(res.error);
-            router.refresh();
+            try {
+              const res = await closeBreedingAction({ breedingId: closing.id, status: "FAILED" });
+              if (res.ok) toast.success(`${closing.sowTag}'s pregnancy closed`);
+              else toast.error(res.error);
+            } catch {
+              toast.error("Could not reach the server. Check your connection and try again.");
+            } finally {
+              setBusy(false);
+              setClosing(null);
+              router.refresh();
+            }
           }}
         />
       )}

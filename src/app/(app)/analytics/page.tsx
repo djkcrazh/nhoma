@@ -1,11 +1,11 @@
-import { requireCtx } from "@/server/auth/auth";
+import { requireCtxOrRedirect } from "@/server/auth/auth";
 import { analyticsData } from "@/server/services/stats.service";
 import { AnalyticsCharts } from "@/components/analytics/AnalyticsCharts";
 
 export const dynamic = "force-dynamic";
 
 export default async function AnalyticsPage() {
-  const ctx = await requireCtx();
+  const ctx = await requireCtxOrRedirect();
   const data = await analyticsData(ctx);
   return (
     <div className="fade-up">

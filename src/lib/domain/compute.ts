@@ -20,8 +20,9 @@ export function ageLabel(dob: Date, now: Date = new Date()): string {
     const w = Math.floor((days - mo * 30.44) / 7);
     return w > 0 ? `${mo}mo ${w}w` : `${mo}mo`;
   }
-  const y = Math.floor(days / 365.25);
-  const mo = Math.floor((days - y * 365.25) / 30.44);
+  // 365 days is exactly one year: "1y", never "0y 11mo".
+  const y = Math.floor(days / 365);
+  const mo = Math.floor((days - y * 365) / 30.44);
   return mo > 0 ? `${y}y ${mo}mo` : `${y}y`;
 }
 
@@ -69,21 +70,57 @@ export function isMarketReady(pig: DomainPig, s: FarmSettings, now = new Date())
   );
 }
 
+export interface BreedingShortfall {
+  tooYoung: boolean;
+  tooLight: boolean;
+  /** Age in days at the `at` date. */
+  ageDays: number;
+  /** Latest known weight, or null when the pig was never weighed. */
+  weightKg: number | null;
+}
+
+/**
+ * How far a female is below the breeding thresholds (age and weight) on the day `at`.
+ * Returns null when she meets both, and also for a male (the thresholds are for sows).
+ * A pig that was never weighed counts as too light. Age is measured AT `at`, so a crossing
+ * dated in the past is judged by her age that day; weight is the latest known weight.
+ * Does not look at sold/dead/pregnant: see isBreedingEligible for that.
+ */
+export function breedingShortfall(
+  pig: Pick<DomainPig, "sex" | "dateOfBirth" | "currentWeightKg">,
+  s: FarmSettings,
+  at: Date = new Date()
+): BreedingShortfall | null {
+  if (pig.sex !== "FEMALE") return null;
+  const age = ageDays(pig.dateOfBirth, at);
+  const tooYoung = age < s.breedingMinAgeDaysFemale;
+  const tooLight = pig.currentWeightKg === null || pig.currentWeightKg < s.breedingMinWeightKgFemale;
+  if (!tooYoung && !tooLight) return null;
+  return { tooYoung, tooLight, ageDays: age, weightKg: pig.currentWeightKg };
+}
+
 export function isBreedingEligible(pig: DomainPig, s: FarmSettings, now = new Date()) {
   if (pig.sex !== "FEMALE") return false;
   if (pig.soldAt || pig.diedAt) return false;
   if (pig.activeBreeding) return false;
-  return (
-    ageDays(pig.dateOfBirth, now) >= s.breedingMinAgeDaysFemale &&
-    pig.currentWeightKg !== null &&
-    pig.currentWeightKg >= s.breedingMinWeightKgFemale
-  );
+  return breedingShortfall(pig, s, now) === null;
+}
+
+/**
+ * Should this pig show as ready for crossing? A manual flag or the thresholds say so.
+ * It wins over "ready for market": a market-ready sow that can also breed is a decision the
+ * farmer must see (a sow that is meant for the market is simply not flagged and the farmer
+ * sells her; see resolveStatus).
+ */
+function wantsCrossing(pig: DomainPig, s: FarmSettings, now: Date) {
+  return pig.readyForCrossing || isBreedingEligible(pig, s, now);
 }
 
 /**
  * Single source of truth for a pig's materialized status.
- * Precedence: terminal manual states, then breeding states, then market,
- * then crossing eligibility, then age class.
+ * Precedence: terminal manual states, then breeding states, then ready for crossing
+ * (a manual flag, or an eligible sow: she beats market, see wantsCrossing), then market,
+ * then age class.
  */
 export function resolveStatus(
   pig: DomainPig,
@@ -99,11 +136,21 @@ export function resolveStatus(
     return g.daysRemaining === 0 ? "READY_TO_FARROW" : "PREGNANT";
   }
 
+  if (wantsCrossing(pig, s, now)) return "READY_FOR_CROSSING";
   if (isMarketReady(pig, s, now) && !pig.breedingStock) return "READY_FOR_MARKET";
-  if (pig.readyForCrossing || isBreedingEligible(pig, s, now))
-    return "READY_FOR_CROSSING";
   if (isPiglet(pig, s, now)) return "PIGLET";
   return "HEALTHY";
+}
+
+/**
+ * Does this pig show as "ready for market" RIGHT NOW? True exactly when resolveStatus says
+ * READY_FOR_MARKET: weight and age met, not breeding stock, not pregnant, not inactive, sold or
+ * dead, and not a sow that is ready for crossing (she wins). The table, the profile, the CSV
+ * export, the dashboard, the filter and the MARKET_READY alert all use this one predicate.
+ * (isMarketReady alone is only the weight and age test.)
+ */
+export function isReadyForMarket(pig: DomainPig, s: FarmSettings, now: Date = new Date()): boolean {
+  return resolveStatus(pig, s, now) === "READY_FOR_MARKET";
 }
 
 export type WarningType =
@@ -171,7 +218,9 @@ export function computeWarnings(
     });
   }
 
-  if (isMarketReady(pig, s, now) && !pig.breedingStock) {
+  // Same precedence as resolveStatus: never both "ready for market" and "ready for crossing",
+  // and no market nag for a pig that is pregnant.
+  if (isReadyForMarket(pig, s, now)) {
     warnings.push({
       type: "MARKET_READY",
       severity: "success",

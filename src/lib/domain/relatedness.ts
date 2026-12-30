@@ -32,6 +32,21 @@ export const MIN_OVERRIDE_REASON_LENGTH = 3;
 /** ...and fit on a breeding record. Checked in the service, not only in the form. */
 export const MAX_OVERRIDE_REASON_LENGTH = 500;
 
+/**
+ * A written override reason (too closely related, or below the breeding age/weight), cleaned
+ * the same way for every kind of override. `reason` is null when nothing usable was written:
+ * blank, or fewer than MIN_OVERRIDE_REASON_LENGTH letters or digits ("." and "??" are not a
+ * reason). `tooLong` is true when it is over MAX_OVERRIDE_REASON_LENGTH characters.
+ */
+export function cleanOverrideReason(raw: string | null | undefined): { reason: string | null; tooLong: boolean } {
+  const reason = raw?.trim() || null;
+  if (!reason) return { reason: null, tooLong: false };
+  if (reason.length > MAX_OVERRIDE_REASON_LENGTH) return { reason: null, tooLong: true };
+  if ((reason.match(/[\p{L}\p{N}]/gu) ?? []).length < MIN_OVERRIDE_REASON_LENGTH)
+    return { reason: null, tooLong: false };
+  return { reason, tooLong: false };
+}
+
 export interface ParentLinks {
   motherId: string | null;
   fatherId: string | null;

@@ -106,7 +106,7 @@ consequence of the unseen-header share assumed above. The **unseen** row is the 
 ```
 evals/
   nhoma_evals/   pigs.py  styles.py  corpus.py  bridge.py  arms.py  grade.py  report.py  run.py
-  tests/         tests of the evaluation code (44), including tests that break things on purpose
+  tests/         tests of the evaluation code (45), including tests that break things on purpose
   corpus/        the 100 generated files + answer keys + manifest
   results/       saved reports per arm and split
   runs/          raw per-file output (git-ignored)

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ancestorDistances,
   checkRelatedness,
+  cleanOverrideReason,
   describeRelationship,
   type ParentLinks,
   type ParentLookup,
@@ -106,5 +107,20 @@ describe("breeding relatedness: blocked when shared-ancestor distances add up to
   it("describes every distance pair that can be blocked", () => {
     for (let da = 0; da <= 4; da++)
       for (let db = 0; db <= 4 - da; db++) expect(describeRelationship(da, db)).not.toMatch(/^share an ancestor/);
+  });
+});
+
+describe("cleanOverrideReason", () => {
+  it("keeps a real reason, trimmed", () => {
+    expect(cleanOverrideReason("  no other boar  ")).toEqual({ reason: "no other boar", tooLong: false });
+    expect(cleanOverrideReason("繁殖需要")).toEqual({ reason: "繁殖需要", tooLong: false });
+  });
+  it("refuses blank, punctuation and too-short text", () => {
+    for (const r of [undefined, null, "", "   ", ".", "??", "a.", "!!!!!!!"])
+      expect(cleanOverrideReason(r)).toEqual({ reason: null, tooLong: false });
+  });
+  it("flags a reason over the limit", () => {
+    expect(cleanOverrideReason("a".repeat(501))).toEqual({ reason: null, tooLong: true });
+    expect(cleanOverrideReason("a".repeat(500)).reason).toHaveLength(500);
   });
 });

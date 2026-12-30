@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as Tabs from "@radix-ui/react-tabs";
 import { toast } from "sonner";
@@ -16,6 +16,8 @@ import { useQuickAddStore } from "@/stores/quickAdd";
 import { addNoteAction, markDeadAction, markSoldAction } from "@/server/actions";
 import type { getPigByTag } from "@/server/services/pig.service";
 import { Icon } from "@/components/ui/NhomaIcons";
+import { formatDay } from "@/lib/domain/dates";
+import { enterDecision } from "@/lib/ui/keyboard";
 
 type ProfilePig = NonNullable<Awaited<ReturnType<typeof getPigByTag>>>;
 
@@ -26,11 +28,36 @@ const SEVERITY_VARIANT: Record<string, string> = {
   info: "breeding",
 };
 
+// A stored calendar day, read in UTC with a fixed locale: the server's HTML and the browser's
+// render say the same thing, and a farm west of Greenwich never sees "Nov 30" for Dec 1.
 function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en", { year: "numeric", month: "short", day: "numeric" });
+  return formatDay(iso, { year: "numeric", month: "short", day: "numeric" }, "en");
 }
 
-export function PigProfile({ pig, isAdmin }: { pig: ProfilePig; isAdmin: boolean }) {
+// An instant (when something was logged), also in UTC with a fixed locale, labelled as such.
+function fmtInstant(iso: string) {
+  return (
+    new Date(iso).toLocaleString("en", {
+      timeZone: "UTC",
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }) + " UTC"
+  );
+}
+
+export function PigProfile({
+  pig,
+  isAdmin,
+  gestationDays,
+}: {
+  pig: ProfilePig;
+  isAdmin: boolean;
+  /** The farm's gestation length (a setting). */
+  gestationDays: number;
+}) {
   const router = useRouter();
   const openQuickAdd = useQuickAddStore((s) => s.open);
   const [weighOpen, setWeighOpen] = useState(false);
@@ -41,34 +68,52 @@ export function PigProfile({ pig, isAdmin }: { pig: ProfilePig; isAdmin: boolean
   const [busy, setBusy] = useState(false);
   const [noteBody, setNoteBody] = useState("");
   const [noteBusy, setNoteBusy] = useState(false);
+  const noteInFlight = useRef(false);
+  const closeInFlight = useRef(false);
 
   const closed = pig.status === "SOLD" || pig.status === "DEAD";
 
   async function closePig(kind: "sold" | "dead") {
+    if (closeInFlight.current) return;
+    closeInFlight.current = true;
     setBusy(true);
-    const res = kind === "sold" ? await markSoldAction(pig.id) : await markDeadAction(pig.id);
-    setBusy(false);
-    setConfirm(null);
-    if (res.ok) {
-      toast.success(`${pig.tagId} marked ${kind}`);
-      router.refresh();
-    } else toast.error(res.error);
+    try {
+      const res = kind === "sold" ? await markSoldAction(pig.id) : await markDeadAction(pig.id);
+      if (res.ok) {
+        toast.success(`${pig.tagId} marked ${kind}`);
+        router.refresh();
+      } else toast.error(res.error);
+    } catch {
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      closeInFlight.current = false;
+      setBusy(false);
+      setConfirm(null);
+    }
   }
 
   async function submitNote() {
-    if (!noteBody.trim()) return;
+    // A second Enter (or a double click) before the first answer would add the note twice.
+    if (noteInFlight.current || !noteBody.trim()) return;
+    noteInFlight.current = true;
     setNoteBusy(true);
-    const res = await addNoteAction({ pigId: pig.id, body: noteBody.trim() });
-    setNoteBusy(false);
-    if (res.ok) {
-      setNoteBody("");
-      toast.success("Note added");
-      router.refresh();
-    } else toast.error(res.error);
+    try {
+      const res = await addNoteAction({ pigId: pig.id, body: noteBody.trim() });
+      if (res.ok) {
+        setNoteBody("");
+        toast.success("Note added");
+        router.refresh();
+      } else toast.error(res.error);
+    } catch {
+      toast.error("Could not add the note. Try again.");
+    } finally {
+      noteInFlight.current = false;
+      setNoteBusy(false);
+    }
   }
 
   const g = pig.gestation;
-  const gestPct = g ? Math.min(100, Math.round((g.daysPregnant / 114) * 100)) : 0;
+  const gestPct = g ? Math.min(100, Math.round((g.daysPregnant / gestationDays) * 100)) : 0;
 
   return (
     <div className="space-y-5">
@@ -83,6 +128,7 @@ export function PigProfile({ pig, isAdmin }: { pig: ProfilePig; isAdmin: boolean
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="font-display font-tag text-2xl font-bold tracking-tight">{pig.tagId}</h1>
                 <StatusBadge status={pig.status} />
+                {pig.litter && <span className="ear-tag ear-tag--neutral">Litter {pig.litter.numberLabel}</span>}
               </div>
               <p className="mt-1 text-sm text-ink-soft">
                 {pig.breed} · {pig.sex === "FEMALE" ? "♀ Female" : "♂ Male"} · {pig.ageLabel} old · born{" "}
@@ -140,7 +186,7 @@ export function PigProfile({ pig, isAdmin }: { pig: ProfilePig; isAdmin: boolean
               sub={`due ${fmtDate(g.expectedFarrowingDate)}`}
             />
           ) : (
-            <Figure label="Offspring" value={String(pig.offspring.length)} sub={pig.siblings.length ? `${pig.siblings.length} siblings` : undefined} />
+            <Figure label="Offspring" value={String(pig.offspring.length)} sub={pig.litter ? `${pig.litter.siblingCount} sibling${pig.litter.siblingCount === 1 ? "" : "s"} in litter` : pig.siblings.length ? `${pig.siblings.length} siblings` : undefined} />
           )}
         </div>
 
@@ -148,9 +194,12 @@ export function PigProfile({ pig, isAdmin }: { pig: ProfilePig; isAdmin: boolean
         {g && (
           <div className="mt-4">
             <div className="mb-1 flex justify-between font-tag text-[11px] text-ink-faint">
-              <span>crossed {fmtDate(pig.breedingHistory.find((b) => b.status === "ACTIVE")?.crossingDate ?? pig.dateOfBirth)}</span>
+              <span>{(() => {
+                  const crossed = pig.breedingHistory.find((b) => b.status === "ACTIVE")?.crossingDate;
+                  return crossed ? `crossed ${fmtDate(crossed)}` : "crossing date unknown";
+                })()}</span>
               <span className={g.isOverdue ? "font-bold text-overdue" : ""}>
-                day {g.daysPregnant} of 114 {g.isOverdue && `(+${g.overdueDays} overdue)`}
+                day {g.daysPregnant} of {gestationDays} {g.isOverdue && `(+${g.overdueDays} overdue)`}
               </span>
             </div>
             <div className="h-2.5 overflow-hidden rounded-full bg-sunken">
@@ -199,6 +248,14 @@ export function PigProfile({ pig, isAdmin }: { pig: ProfilePig; isAdmin: boolean
                 <Row k="Breed">{pig.breed}</Row>
                 <Row k="Sex">{pig.sex === "FEMALE" ? "Female ♀" : "Male ♂"}</Row>
                 <Row k="Born">{fmtDate(pig.dateOfBirth)}</Row>
+                {pig.litter && (
+                  <Row k="Litter">
+                    <span className="font-tag font-semibold">{pig.litter.numberLabel}</span>
+                    <span className="text-ink-faint">
+                      {" "}· {pig.litter.siblingCount} sibling{pig.litter.siblingCount === 1 ? "" : "s"} in litter
+                    </span>
+                  </Row>
+                )}
                 {pig.sex === "MALE" && <Row k="Castrated">{pig.castrated ? "Yes" : "No"}</Row>}
                 <Row k="Breeding stock">{pig.breedingStock ? "Yes — excluded from market list" : "No"}</Row>
                 {pig.soldAt && <Row k="Sold">{fmtDate(pig.soldAt)}</Row>}
@@ -402,18 +459,30 @@ export function PigProfile({ pig, isAdmin }: { pig: ProfilePig; isAdmin: boolean
         <Tabs.Content value="notes" className="pt-4 outline-none">
           <section className="card p-5">
             {!closed && (
-              <div className="mb-4 flex gap-2">
+              <form
+                className="mb-4 flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submitNote();
+                }}
+                onKeyDown={(e) => {
+                  // Enter that confirms an IME composition must not add the note.
+                  if (enterDecision({ key: e.key, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode }) === "block") e.preventDefault();
+                }}
+              >
+                <label htmlFor="pig-note" className="sr-only">New note</label>
                 <input
+                  id="pig-note"
                   className="input"
                   placeholder="Write a note…"
+                  autoComplete="off"
                   value={noteBody}
                   onChange={(e) => setNoteBody(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && submitNote()}
                 />
-                <button className="btn btn-primary" onClick={submitNote} disabled={noteBusy || !noteBody.trim()}>
+                <button type="submit" className="btn btn-primary" disabled={noteBusy || !noteBody.trim()}>
                   Add
                 </button>
-              </div>
+              </form>
             )}
             {pig.notes.length ? (
               <div>
@@ -444,7 +513,7 @@ export function PigProfile({ pig, isAdmin }: { pig: ProfilePig; isAdmin: boolean
                     <div className="min-w-0 flex-1">
                       <p className="text-sm">{a.summary}</p>
                       <p className="mt-0.5 text-[11px] text-ink-faint">
-                        {a.user} · {new Date(a.createdAt).toLocaleString()}
+                        {a.user} · {fmtInstant(a.createdAt)}
                       </p>
                     </div>
                     <span className="verb-stamp self-start text-ink-faint">{a.action}</span>
@@ -463,7 +532,7 @@ export function PigProfile({ pig, isAdmin }: { pig: ProfilePig; isAdmin: boolean
         <RecordWeightModal pig={pig} open onOpenChange={setWeighOpen} />
       )}
       {crossOpen && (
-        <RecordCrossingModal open onOpenChange={setCrossOpen} presetSow={{ id: pig.id, tagId: pig.tagId }} />
+        <RecordCrossingModal open onOpenChange={setCrossOpen} presetSow={{ id: pig.id, tagId: pig.tagId }} gestationDays={gestationDays} />
       )}
       {editOpen && <EditPigModal pig={pig} open onOpenChange={setEditOpen} isAdmin={isAdmin} />}
       {treeOpen && <PigFamilyTreeModal open onOpenChange={setTreeOpen} tagId={pig.tagId} />}

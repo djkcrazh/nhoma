@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/server/auth/auth";
+import { requireCtxOrRedirect } from "@/server/auth/auth";
 import { db } from "@/server/db";
 import { unreadCount } from "@/server/services/notification.service";
 import { navCounts } from "@/server/services/stats.service";
@@ -12,10 +11,11 @@ import { FloatingBadge } from "@/components/brand/FloatingBadge";
 import { AgentPanel } from "@/components/agent/AgentPanel";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
+  // Who the user is, their role and farm come from the database on every request (a deactivated
+  // user goes to /login at once, a demoted one loses admin links at once), never from the token.
+  const ctx = await requireCtxOrRedirect();
 
-  const farm = await db.farm.findUnique({ where: { id: session.user.farmId } });
+  const farm = await db.farm.findUnique({ where: { id: ctx.farmId } });
 
   // A stale session can point at a farm that no longer exists (only reachable
   // today via manual DB surgery — there's no farm-deletion feature yet — but
@@ -24,26 +24,21 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // for unrelated reconcile failures (e.g. a transient DB error).
   if (farm) {
     try {
-      await maybeReconcile(session.user.farmId);
+      await maybeReconcile(ctx.farmId);
     } catch (err) {
-      console.error(`maybeReconcile failed for farm ${session.user.farmId}:`, err);
+      console.error(`maybeReconcile failed for farm ${ctx.farmId}:`, err);
     }
   }
 
-  const unread = await unreadCount({
-    userId: session.user.id,
-    farmId: session.user.farmId,
-    role: session.user.role,
-    userName: session.user.name,
-  });
+  const unread = await unreadCount(ctx);
 
-  const counts = await navCounts(session.user.farmId);
+  const counts = await navCounts(ctx.farmId);
   const farmName = farm?.name ?? "Farm";
 
   return (
     <Providers>
       <Sidebar
-        isAdmin={session.user.role === "ADMIN"}
+        isAdmin={ctx.role === "ADMIN"}
         farmName={farmName}
         counts={{ ...counts, unread }}
       />
@@ -51,14 +46,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="flex min-[560px]:pl-60 max-[900px]:min-[560px]:pl-16 pb-16 min-[560px]:pb-0">
         <div className="min-w-0 flex-1">
           <Topbar
-            userName={session.user.name}
-            role={session.user.role}
+            userName={ctx.userName}
+            role={ctx.role}
             unreadCount={unread}
             farmName={farmName}
           />
           <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">{children}</main>
         </div>
-        <AgentPanel userName={session.user.name} farmName={farmName} role={session.user.role} />
+        <AgentPanel userName={ctx.userName} farmName={farmName} role={ctx.role} />
       </div>
       <QuickAddModal />
       <FloatingBadge />
