@@ -1,0 +1,61 @@
+﻿Animal ID,Born,Pig Category,Sex (M/F),Observation,Live Wt (kg),Sire
+PRM0001,14/01/2025,Finisher,Male,sow’s first litter,259.7,
+PRM0002,06/08/2024,Boar,Male,,199.5,
+PRM0003,10/10/2024,boar,Male,to be sold,151.9,
+PRM0004,04/05/2024,finisher,Female,sow’s first litter,233.9,
+PRM0005,16/04/2024,SOW,Female,pen 3,251.8,
+PRM0006,14/12/2023,SOW,Female,good mother,155.5,
+
+PRM0007,15/07/2024,sow,Female,pen 3,208.6,
+PRM0008,05/04/2025,SOW,Female,pen 3,159.1,
+PRM0009,01/04/2024,FINISHER,Female,,240.5,
+PRM0010,14/05/2026,gilt,Female,,28.4,
+
+PRM0011,04/12/2025,gilt,Female,,116.1,
+PRM0012,23/04/2026,gilt,Female,,38.7,
+PRM0013,20/10/2025,gilt,Female,sow’s first litter,147.3,
+PRM0014,25/03/2026,Weaner,Male,,56.5,PRM0002
+PRM0015,09/04/2026,WEANER,Female,,49.8,PRM0002
+PRM0016,26/11/2025,Finisher,Male,sick – treated,121.6,
+PRM0017,21/12/2025,gilt,Female,weaned at 28 days,106.7,
+PRM0018,26/05/2026,Piglet,Female,,20.8,PRM0001
+PRM0019,28/10/2025,Finisher,Male,vaccinated,133.6,PRM0002
+PRM0020,17/05/2026,PIGLET,Female,vaccinated,22.6,
+PRM0021,26/02/2026,Grower,Male,to be sold,69.8,
+PRM0022,01/04/2026,WEANER,Male,sow’s first litter,55.7,PRM0001
+PRM0023,04/11/2025,GILT,Female,to be sold,132.7,PRM0003
+PRM0024,26/05/2026,piglet,Male,,15.1,PRM0002
+PRM0025,12/12/2025,FINISHER,Female,,106.4,PRM0003
+
+PRM0026,20/03/2026,WEANER,Male,to be sold,61.2,
+PRM0027,16/05/2026,BARROW,Male,to be sold,30.3,PRM0003
+PRM0028,11/09/2025,Gilt,Female,sick – treated,159.0,
+PRM0029,13/10/2025,FINISHER,Female,pen 3,141.8,PRM0001
+PRM0030,12/12/2025,Gilt,Female,good mother,110.4,PRM0003
+PRM0031,19/01/2026,Boar,Male,sow’s first litter,91.1,PRM0001
+PRM0032,09/10/2025,Gilt,Female,weaned at 28 days,149.3,
+PRM0033,22/03/2026,WEANER,Male,,58.9,
+PRM0034,24/09/2025,Gilt,Female,weaned at 28 days,156.0,PRM0003
+PRM0035,10/11/2025,boar,Male,,128.8,PRM0003
+PRM0036,07/03/2026,boar,Male,to be sold,65.1,
+PRM0037,09/05/2026,WEANER,Female,pen 3,30.0,
+PRM0038,26/12/2025,finisher,Female,to be sold,97.4,PRM0003
+PRM0039,28/05/2026,GILT,Female,,19.9,PRM0001
+PRM0040,01/10/2025,finisher,Female,sow’s first litter,147.3,
+PRM0041,20/11/2025,GILT,Female,,122.1,
+PRM0042,07/04/2026,WEANER,Female,vaccinated,52.3,
+PRM0043,30/12/2025,BOAR,Male,weaned at 28 days,101.8,PRM0001
+PRM0044,10/03/2026,grower,Male,pen 3,60.1,PRM0003
+PRM0045,27/03/2026,BOAR,Male,vaccinated,56.3,
+PRM0046,06/09/2025,gilt,Female,,166.0,PRM0002
+PRM0047,23/10/2025,GILT,Female,vaccinated,140.0,PRM0002
+PRM0048,29/04/2026,weaner,Male,,32.5,
+PRM0049,22/10/2025,finisher,Male,vaccinated,141.5,
+PRM0050,12/04/2026,GILT,Female,sick – treated,39.5,
+PRM0051,06/02/2026,grower,Female,pen 3,81.7,PRM0002
+PRM0052,06/10/2025,BARROW,Male,,147.9,PRM0002
+PRM0053,31/12/2025,Finisher,Male,,102.4,PRM0002
+PRM0054,19/03/2026,barrow,Male,,57.4,
+PRM0055,25/09/2025,boar,Male,,157.5,
+PRM0056,24/09/2025,FINISHER,Female,vaccinated,153.4,PRM0002
+

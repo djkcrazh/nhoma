@@ -38,7 +38,8 @@ screen and the validation report in the browser are built on exactly these funct
 
 | # | File | One-line purpose | Pure? |
 |---|---|---|---|
-| 1 | `columns.ts` | Constants: Nhoma's 9 column names, size limits | yes |
+| 1 | `columns.ts` | Constants: Nhoma's 9 column names, the 3 class-column names, size limits | yes |
+| 1b | `classes.ts` | The 8 classes (piglet..finisher, boar..barrow), their built-in words, `resolveClass`, `ageClassOf` | yes |
 | 2 | `mapping.ts` | **The mapping format**, the human-confirmation guards, `applyMapping` | yes |
 | 3 | `validate.ts` | Row-by-row rules: required fields, duplicates, parents | yes |
 | 4 | `suggest.ts` | The rule-based guesser = the **baseline an AI must beat** | yes |
@@ -63,6 +64,36 @@ An evaluation plays the part of the person: after a proposer produces a mapping,
 the harness sets these flags to `True` (simulating a human click) before grading.
 A proposer must never set them itself.
 
+## Class columns: what a farm CALLS a pig
+
+Ghanaian farms name pigs by **age class** (piglet, weaner, grower, finisher; young to old; each farm
+decides its own age cutoffs) and **sex class** (boar = uncastrated male, sow = female that has farrowed,
+gilt = young female not yet bred, barrow = castrated male). A file may hold them in one of three optional
+columns, `ageClassification`, `genderClassification`, or a mixed `classification` (one class per row).
+
+| Rule | Where |
+|---|---|
+| The 8 classes and their built-in words (singular/plural, any case) | `classes.ts` |
+| A farm's own words ("Sucker" = piglet) go in `transforms.classValues`; built-in words are read first | `resolveClass(raw, mapping)` |
+| **Age class is derived, never stored.** `ageClassOf(dob, asOf, cutoffs)` matches `age_class()` in `evals/nhoma_evals/classes.py`. Default cutoffs 56/112/168 days are an **assumption** | `classes.ts` |
+| A sex class **fills in** `sex` (and `castrated` for boar/barrow) when the file has no such cell | `applyMapping` |
+| A class that **contradicts** the sex/castrated cell (or another class cell) puts a problem on that row, so the pig is rejected; most rows contradicting blocks the mapping (`classConflict`), a few only warn (`strayClassConflicts`) | `readClasses` in `mapping.ts`, `suggest.ts` |
+| An age class that differs from the one derived from the birth date is a **warning only** (`ageClassMismatch`); needs `asOf` and the farm's cutoffs, passed as options to `mappingWarnings` | `suggest.ts` |
+| A class word nobody understands is flagged like an unknown sex word (`unknownClassValues` / `strayClassValues`) so a person maps it through `classValues` | `suggest.ts` |
+
+**Decision: the class fields are NOT in `IMPORT_COLUMNS`.** That list drives the template CSV, `ImportRow`,
+`defaultMapping()`, the database write and the nine mapping dropdowns, and it means "a field stored on a pig".
+Class columns are not stored, so they have their own list (`CLASSIFICATION_COLUMNS`); only the schema, the checks
+and the mapping screen accept both (`MappableField`). Old mappings (no class fields, no `classValues`) are unchanged.
+
+**How `suggestMapping` finds them.** By header (Class, Classification, Category, Pig Type, Age Class, Age Group,
+Growth Stage, Stage, Sex Class, Gender Classification ...) and then, for any unclaimed column, by values (at least two
+cells, filled in at least half the rows, ALL built-in class words). When every value is a built-in class word the
+values decide which of the three it is; otherwise the header decides. **Ambiguous case:** a column of only sex
+words (Sow, Boar ...) under an unfamiliar header is mapped as `genderClassification` only when a `sex` column was
+also found; with no sex column it is left unmapped for the person, exactly as before, so no existing file changes.
+A header such as "Sex" with Sow/Boar values still maps to `sex`.
+
 ## The functions an evaluation cares about, as Python signatures
 
 ```python
@@ -80,7 +111,12 @@ def suggest_mapping(headers: list[str], records: list[dict]) -> MappingSuggestio
     # {"mapping": ..., "unresolved": [...], "dateHint": ..., "numberHint": ...}
 def check_mapping(mapping, records, headers=None) -> list[MappingProblem]: ...  # BLOCKING problems; [] means safe to continue.
     # Pass the file's real `headers`: a mapping that names a column the file lacks is flagged as `unknownColumn`.
-def mapping_warnings(mapping, records) -> list[MappingWarning]: ...
+def mapping_warnings(mapping, records, now=None, cutoffs=None) -> list[MappingWarning]: ...
+    # now / cutoffs only matter for the age-class check (today, and the farm's age cutoffs)
+
+# classes.ts
+def resolve_class(raw: str, mapping) -> str | None: ...                    # "Boars" -> "boar"; a farm word via classValues
+def age_class_of(dob: str, as_of: str, cutoffs=DEFAULT_CUTOFFS) -> str | None: ...   # "2026-01-01","2026-03-01" -> "weaner"
 
 # validate.ts
 def validate_import_rows(rows, existing_by_tag: dict, mapping_issues=[]) -> {"results": [...], "valid": [...]}: ...

@@ -33,9 +33,11 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("build", help="generate the corpus from the seed and write it to evals/corpus/")
     b.add_argument("--seed", type=int, default=DEFAULT_SEED)
 
-    e = sub.add_parser("eval", help="score an arm on the corpus")
+    e = sub.add_parser("eval", aliases=["score"], help="score an arm on the corpus")
     e.add_argument("--arm", choices=sorted(ARMS), required=True)
     e.add_argument("--split", choices=["all", "dev", "test"], default="all")
+    e.add_argument("--categories", help="only these categories, comma separated (e.g. ghana,stress,inject: the 106 older files)")
+    e.add_argument("--tag", default="", help="added to the saved file name: <arm>-<split>-<tag>.md")
     e.add_argument("--save", action="store_true", help="also write the report to evals/results/")
 
     args = parser.parse_args(argv)
@@ -52,6 +54,9 @@ def main(argv: list[str] | None = None) -> int:
     cases = load_corpus(DEFAULT_DIR)
     if args.split != "all":
         cases = [c for c in cases if c.split == args.split]
+    if args.categories:
+        wanted = set(args.categories.split(","))
+        cases = [c for c in cases if c.category in wanted]
 
     arm = ARMS[args.arm]()          # a class or a small function that builds the arm
     by_mode = evaluate_arm(cases, arm)                 # {"flagged": [...], "diligent": [...]}
@@ -59,13 +64,14 @@ def main(argv: list[str] | None = None) -> int:
     print()
     print(report)
 
+    name = f"{arm.name}-{args.split}" + (f"-{args.tag}" if args.tag else "")
     RUNS_DIR.mkdir(exist_ok=True)
-    (RUNS_DIR / f"{arm.name}-{args.split}.json").write_text(
+    (RUNS_DIR / f"{name}.json").write_text(
         json.dumps({mode: [asdict(r) for r in rs] for mode, rs in by_mode.items()}, indent=1))
     if args.save:
         RESULTS_DIR.mkdir(exist_ok=True)
-        (RESULTS_DIR / f"{arm.name}-{args.split}.md").write_text(report, encoding="utf-8")
-        print(f"saved {RESULTS_DIR / f'{arm.name}-{args.split}.md'}")
+        (RESULTS_DIR / f"{name}.md").write_text(report, encoding="utf-8")
+        print(f"saved {RESULTS_DIR / f'{name}.md'}")
     return 0
 
 

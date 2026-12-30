@@ -20,6 +20,12 @@
  *   suggest  {headers, records}       the rule-based guesser (the baseline an AI must beat)
  *   check    {mapping, records}       is this mapping valid, and what must a person still settle?
  *   apply    {mapping, records}       translate the rows with a mapping and validate them (a dry run, no database)
+ *   ageClass {dob, asOf, cutoffs?}    the age class the importer derives from a birth date (the Python twin: classes.py)
+ *   resolve  {words, mapping?}        what each class word means to the importer (built-in words, then mapping.classValues)
+ *
+ *   `suggest` and `check` also take two OPTIONAL settings used by the age-class check:
+ *     asOf     "yyyy-MM-dd"  the day to measure ages on (default: today; evaluations fix it so results never drift)
+ *     cutoffs  {weanerFrom, growerFrom, finisherFrom}  the FARM's age cutoffs (farm settings, not part of a mapping)
  *
  * No database, no network, no clock-dependent writes. Run by hand to try it:
  *   echo '{"ops":[{"id":"x","op":"default"}]}' | npx tsx scripts/eval-bridge.ts
@@ -29,20 +35,28 @@ import Papa from "papaparse"; // the same CSV parser the browser upload uses
 import { decodeCsvBytes } from "@/lib/import/decode";
 import { cleanRecords } from "@/lib/import/parse";
 import { applyMapping, defaultMapping, importMappingSchema } from "@/lib/import/mapping";
-import { checkMapping, mappingWarnings, suggestMapping } from "@/lib/import/suggest";
+import { ageClassOf, resolveClass, type AgeCutoffs } from "@/lib/import/classes";
+import { checkMapping, mappingWarnings, suggestMapping, type CheckOptions } from "@/lib/import/suggest";
 import { validateImportRows } from "@/lib/import/validate";
 
 // One row of the farm's file: header text -> cell text. Python: dict[str, str]
 type Records = Record<string, string>[];
+
+// The optional "today and the farm's cutoffs" settings (see the OPS note above).
+type AgeSettings = { asOf?: string; cutoffs?: AgeCutoffs };
+// "2026-06-30" -> a Date at midnight UTC, which is what the checks read as "today".
+const settings = (s: AgeSettings): CheckOptions => ({ now: s.asOf ? new Date(`${s.asOf}T00:00:00Z`) : undefined, cutoffs: s.cutoffs });
 
 // The shape of an incoming request. A "discriminated union": the `op` field says which variant it is.
 // Python analogue: a Union of TypedDicts keyed by a Literal.
 type Op =
   | { id: string; op: "read"; bytesHex: string }
   | { id: string; op: "default" }
-  | { id: string; op: "suggest"; headers: string[]; records: Records }
-  | { id: string; op: "check"; mapping: unknown; records: Records; headers?: string[] }
-  | { id: string; op: "apply"; mapping: unknown; records: Records };
+  | ({ id: string; op: "suggest"; headers: string[]; records: Records } & AgeSettings)
+  | ({ id: string; op: "check"; mapping: unknown; records: Records; headers?: string[] } & AgeSettings)
+  | { id: string; op: "apply"; mapping: unknown; records: Records }
+  | { id: string; op: "ageClass"; dob: string; asOf: string; cutoffs?: AgeCutoffs }
+  | { id: string; op: "resolve"; words: string[]; mapping?: unknown };
 
 // Run one op and return a plain JSON-able object. Mirrors, step for step, what the app does.
 function run(op: Op): unknown {
@@ -66,7 +80,7 @@ function run(op: Op): unknown {
     case "default":
       return { mapping: defaultMapping() };
     case "suggest":
-      return suggestMapping(op.headers, op.records);
+      return suggestMapping(op.headers, op.records, settings(op));
     case "check": {
       // A proposed mapping may be malformed (a model could emit anything), so validate its SHAPE first.
       const shape = importMappingSchema.safeParse(op.mapping);
@@ -74,7 +88,7 @@ function run(op: Op): unknown {
       return {
         schemaOk: true,
         problems: checkMapping(shape.data, op.records, op.headers), // BLOCKING: a person must settle these
-        warnings: mappingWarnings(shape.data, op.records), // a few stray cells: listed row by row later
+        warnings: mappingWarnings(shape.data, op.records, settings(op)), // a few stray cells: listed row by row later
       };
     }
     case "apply": {
@@ -90,6 +104,14 @@ function run(op: Op): unknown {
         verdicts: validated.results.map((r) => ({ ok: r.ok, errors: r.errors })),
         validCount: validated.valid.length,
       };
+    }
+    case "ageClass":
+      return { ageClass: ageClassOf(op.dob, op.asOf, op.cutoffs) }; // null when not a real date or not yet born
+    case "resolve": {
+      // An empty mapping is enough for the built-in words; a mapping adds the file's own `classValues`.
+      const shape = importMappingSchema.safeParse(op.mapping ?? defaultMapping());
+      if (!shape.success) return { schemaOk: false, schemaErrors: shape.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
+      return { schemaOk: true, classes: op.words.map((w) => resolveClass(w, shape.data) ?? null) };
     }
   }
 }

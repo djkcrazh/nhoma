@@ -1,0 +1,53 @@
+ID,Sex,Breed,Date Born,Dam,Growth Stage
+GH-001,Boar,Local,22/03/2025,,Finisher
+GH-002,Boar,Landrace,03/12/2024,,Finisher
+GH-003,Sow,Mixed Breed,15/03/2025,,Finisher
+GH-004,Sow,Landrace,19/10/2024,,Finisher
+GH-005,Sow,Mixed Breed,24/08/2023,,Finisher
+GH-006,Sow,Landrace,03/09/2024,,Finisher
+GH-007,Sow,Duroc,21/04/2024,,Finisher
+GH-008,Sow,Mixed Breed,05/08/2023,,Finisher
+GH-009,Gilt,Mixed Breed,14/01/2026,GH-003,Grower
+GH-010,Gilt,Mixed Breed,08/03/2026,,Grower
+GH-011,Boar,Large White,25/02/2026,GH-008,Grower
+GH-012,Boar,Local,15/05/2026,,Piglet
+GH-013,Barrow,Mixed Breed,11/05/2026,,Piglet
+GH-014,Boar,Local,17/01/2026,,Grower
+GH-015,Boar,Mixed Breed,23/04/2026,GH-003,Weaner
+GH-016,Boar,Mixed Breed,03/01/2026,GH-006,Finisher
+GH-017,Gilt,Landrace,11/03/2026,GH-005,Weaner
+GH-018,Gilt,Duroc,28/02/2026,GH-005,Grower
+GH-019,Gilt,Duroc,12/09/2025,GH-008,Finisher
+GH-020,Gilt,Mixed Breed,09/11/2025,,Finisher
+GH-021,Boar,Duroc,11/02/2026,,Grower
+GH-022,Barrow,Large White,27/03/2026,GH-004,Weaner
+GH-023,Barrow,Mixed Breed,06/09/2025,GH-005,Finisher
+GH-024,Barrow,Local,27/03/2026,,Weaner
+GH-025,Gilt,Duroc,25/04/2026,GH-005,Weaner
+GH-026,Gilt,Duroc,09/04/2026,,Weaner
+GH-027,Barrow,Duroc,31/01/2026,GH-006,Grower
+GH-028,Gilt,Mixed Breed,08/12/2025,,Finisher
+GH-029,Barrow,Duroc,24/03/2026,,Weaner
+GH-030,Barrow,Landrace,16/09/2025,GH-006,Finisher
+GH-031,Gilt,Duroc,09/09/2025,GH-007,Finisher
+GH-032,Gilt,Local,24/10/2025,GH-007,Finisher
+GH-033,Boar,Duroc,11/02/2026,GH-006,Grower
+GH-034,Gilt,Large White,27/02/2026,,Grower
+GH-035,Boar,Landrace,14/11/2025,GH-003,Finisher
+GH-036,Gilt,Local,11/04/2026,GH-005,Weaner
+GH-037,Gilt,Mixed Breed,02/01/2026,GH-003,Finisher
+GH-038,Boar,Large White,14/02/2026,,Grower
+GH-039,Boar,Mixed Breed,26/10/2025,,Finisher
+GH-040,Boar,Local,06/11/2025,GH-005,Finisher
+GH-041,Gilt,Duroc,19/09/2025,GH-003,Finisher
+GH-042,Barrow,Duroc,18/10/2025,GH-007,Finisher
+GH-043,Boar,Landrace,16/12/2025,GH-007,Finisher
+GH-044,Boar,Mixed Breed,06/11/2025,,Finisher
+GH-045,Barrow,Duroc,02/03/2026,GH-004,Grower
+GH-046,Gilt,Duroc,14/09/2025,,Finisher
+GH-047,Gilt,Duroc,17/11/2025,GH-004,Finisher
+GH-048,Boar,Large White,07/03/2026,GH-007,Grower
+GH-049,Gilt,Local,22/04/2026,GH-007,Weaner
+GH-050,Gilt,Duroc,27/04/2026,GH-006,Weaner
+GH-051,Barrow,Local,22/09/2025,,Finisher
+GH-052,Barrow,Mixed Breed,23/01/2026,,Grower

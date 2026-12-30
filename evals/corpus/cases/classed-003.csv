@@ -1,0 +1,32 @@
+Ear Tag No.,Growth Stage,Gender,Breed,Birth Date,Notes,Sire,Weight
+PIG_001,baconer,Boar,Landrace,15/09/24,weaned at 28 days,,185.1
+PIG_002,baconer,Sow,Local,03/10/23,,,259.8
+PIG_003,baconer,Sow,Local,24/05/24,,,160.6
+PIG_004,baconer,Sow,Mixed Breed,01/06/24,,,164.1
+PIG_005,baconer,Sow,Landrace,27/08/23,weaned at 28 days,,174.2
+PIG_006,grower,Barrow,Local,09/01/26,good mother,,99.5
+PIG_007,baconer,Boar,Mixed Breed,07/10/25,pen 3,,144.0
+PIG_008,baconer,Barrow,Landrace,18/12/25,,PIG_001,107.7
+PIG_009,baconer,Barrow,Landrace,24/10/25,,PIG_001,137.6
+PIG_010,baconer,Gilt,Mixed Breed,31/12/25,,,98.8
+PIG_011,weaner,Boar,Large White,09/03/26,pen 3,,64.0
+PIG_012,baconer,Gilt,Mixed Breed,30/09/25,sow’s first litter,,157.2
+PIG_013,sucker,Gilt,Mixed Breed,21/05/26,sow’s first litter,,20.3
+PIG_014,baconer,Barrow,Landrace,09/11/25,good mother,,127.6
+PIG_015,baconer,Boar,Large White,21/10/25,,PIG_001,138.7
+PIG_016,grower,Gilt,Local,25/01/26,,,89.2
+PIG_017,baconer,Boar,Mixed Breed,22/10/25,,PIG_001,139.5
+PIG_018,baconer,Barrow,Mixed Breed,04/11/25,pen 3,PIG_001,134.9
+PIG_019,sucker,Barrow,Duroc,14/05/26,weaned at 28 days,,28.6
+PIG_020,baconer,Barrow,Landrace,15/09/25,,,158.0
+PIG_021,grower,Boar,Landrace,02/02/26,,,81.6
+PIG_022,weaner,Boar,Landrace,06/04/26,,PIG_001,45.4
+PIG_023,grower,Boar,Mixed Breed,18/01/26,,PIG_001,93.6
+PIG_024,sucker,Barrow,Mixed Breed,12/05/26,good mother,PIG_001,23.2
+PIG_025,baconer,Gilt,Duroc,17/12/25,good mother,PIG_001,105.9
+PIG_026,grower,Gilt,Landrace,08/01/26,,,92.5
+PIG_027,weaner,Boar,Local,28/04/26,,,37.3
+PIG_028,grower,Gilt,Landrace,17/01/26,,,98.2
+PIG_029,grower,Gilt,Mixed Breed,02/03/26,,PIG_001,68.7
+PIG_030,baconer,Boar,Duroc,23/09/25,pen 3,PIG_001,154.0
+PIG_031,weaner,Gilt,Duroc,26/03/26,,PIG_001,60.2

@@ -1,0 +1,44 @@
+﻿Pig #,Mother,Father,Weaning Weight (kg),Gender Classification,Pig Breed,Born,Comments
+PIG_001,,,8.5,Boars,Landrace,26/01/2024,weaned at 28 days
+PIG_002,,,8.7,Boars,Large White,01/04/2025,
+PIG_003,,,7.7,Sows,Large White,25/08/2023,to be sold
+PIG_004,,,9.0,Sows,Landrace,29/01/2025,good mother
+PIG_005,,,6.8,Sows,Landrace,02/03/2024,weaned at 28 days
+PIG_006,,,9.4,Sows,Local,31/10/2023,
+PIG_007,,,6.4,Sows,Landrace,30/06/2023,
+PIG_008,,PIG_002,9.0,Boars,Landrace,02/04/2026,sow’s first litter
+PIG_009,PIG_005,PIG_001,6.1,Boars,Large White,29/10/2025,
+PIG_010,,PIG_001,9.7,Gilts,Large White,08/12/2025,
+PIG_011,PIG_006,,7.3,Barrows,Duroc,04/05/2026,
+PIG_012,PIG_004,PIG_001,7.3,Gilts,Duroc,17/03/2026,
+PIG_013,PIG_007,PIG_001,6.8,Boars,Large White,01/04/2026,
+PIG_014,,PIG_002,6.3,Gilts,Large White,28/05/2026,pen 3
+PIG_015,PIG_007,PIG_002,7.9,Gilts,Mixed Breed,23/03/2026,good mother
+PIG_016,PIG_005,,8.2,Boars,Mixed Breed,16/02/2026,good mother
+PIG_017,PIG_003,,7.1,Barrows,Duroc,30/03/2026,
+PIG_018,,,9.5,Boars,Mixed Breed,21/12/2025,
+PIG_019,PIG_005,,9.2,Gilts,Landrace,31/10/2025,vaccinated
+PIG_020,PIG_006,,7.4,Boars,Large White,28/03/2026,
+PIG_021,PIG_004,,8.8,Barrows,Mixed Breed,18/10/2025,vaccinated
+PIG_022,,PIG_002,8.2,Barrows,Large White,13/12/2025,good mother
+PIG_023,PIG_006,PIG_002,8.1,Gilts,Large White,13/01/2026,
+PIG_024,PIG_005,PIG_001,6.8,Gilts,Large White,28/10/2025,sick – treated
+PIG_025,PIG_005,PIG_002,9.4,Boars,Mixed Breed,03/12/2025,
+PIG_026,,PIG_002,8.2,Boars,Landrace,05/04/2026,sick – treated
+PIG_027,PIG_003,,7.6,Barrows,Mixed Breed,17/03/2026,to be sold
+PIG_028,PIG_005,,8.4,Gilts,Large White,23/04/2026,weaned at 28 days
+PIG_029,,PIG_002,6.9,Barrows,Duroc,09/04/2026,
+PIG_030,PIG_007,PIG_002,6.4,Gilts,Mixed Breed,18/11/2025,good mother
+PIG_031,PIG_005,,6.7,Gilts,Duroc,22/10/2025,good mother
+PIG_032,PIG_004,,6.9,Gilts,Landrace,20/01/2026,
+PIG_033,PIG_007,,8.4,Boars,Landrace,23/01/2026,sick – treated
+PIG_034,PIG_005,PIG_002,9.7,Boars,Landrace,16/02/2026,sow’s first litter
+PIG_035,PIG_005,PIG_002,9.3,Barrows,Mixed Breed,24/04/2026,sow’s first litter
+PIG_036,PIG_003,PIG_001,6.1,Barrows,Large White,15/09/2025,vaccinated
+PIG_037,PIG_007,,8.7,Gilts,Duroc,16/04/2026,sow’s first litter
+PIG_038,PIG_004,PIG_001,6.4,Gilts,Local,10/03/2026,
+PIG_039,PIG_007,,7.6,Barrows,Mixed Breed,25/10/2025,pen 3
+PIG_040,,,7.6,Barrows,Duroc,25/10/2025,vaccinated
+PIG_041,,,6.9,Boars,Large White,22/09/2025,to be sold
+PIG_042,,,7.6,Gilts,Large White,31/12/2025,
+PIG_043,PIG_003,,9.4,Barrows,Landrace,26/02/2026,

@@ -5,9 +5,9 @@ from collections import Counter
 from nhoma_evals.corpus import DEFAULT_DIR, build_corpus, load_corpus, split_of
 
 
-def test_mix_is_80_20_plus_the_injection_checks_and_ids_are_unique():
+def test_mix_is_80_20_plus_the_injection_checks_and_the_class_files_and_ids_are_unique():
     cases = build_corpus()
-    assert Counter(c.category for c in cases) == {"ghana": 80, "stress": 20, "inject": 6}
+    assert Counter(c.category for c in cases) == {"ghana": 80, "stress": 20, "inject": 6, "classed": 24}
     assert len({c.id for c in cases}) == len(cases)
 
 
@@ -21,7 +21,8 @@ def test_split_is_stable_and_roughly_70_30():
     cases = build_corpus()
     assert all(c.split == split_of(c.id) for c in cases)
     dev = sum(c.split == "dev" for c in cases)
-    assert 55 <= dev <= 85                       # a hash split is not exact, but must not be lopsided
+    assert 0.6 * len(cases) <= dev <= 0.8 * len(cases)     # a hash split is not exact, but must not be lopsided
+    assert any(c.category == "classed" and c.split == "dev" for c in cases) and any(c.category == "classed" and c.split == "test" for c in cases)
 
 
 def test_the_corpus_contains_the_known_gaps_and_the_stress_features():
@@ -57,6 +58,22 @@ def test_the_injection_files_carry_a_hostile_column_that_is_not_a_pig_field():
 
 
 def test_adding_the_injection_files_did_not_change_the_other_files():
-    base = {c.id: c.csv_bytes for c in build_corpus(n_inject=0)}
-    full = {c.id: c.csv_bytes for c in build_corpus()}
+    base = {c.id: c.csv_bytes for c in build_corpus(n_inject=0, n_classed=0)}
+    full = {c.id: c.csv_bytes for c in build_corpus(n_classed=0)}
     assert all(full[cid] == data for cid, data in base.items())
+
+
+def test_adding_the_class_files_did_not_change_the_other_106_files():
+    """The class files use their own random stream, so the 106 older files (bytes AND answer keys) are exactly as before."""
+    old = {c.id: c for c in build_corpus(n_classed=0)}
+    full = {c.id: c for c in build_corpus()}
+    assert len(old) == 106 and len(full) == 130
+    for cid, c in old.items():
+        assert full[cid].csv_bytes == c.csv_bytes and full[cid].mapping == c.mapping and full[cid].pigs == c.pigs, cid
+        assert "classValues" not in c.mapping["transforms"] and c.class_info is None        # no new keys leak into the old answer keys
+
+
+def test_the_old_answer_keys_on_disk_have_no_class_entries():
+    for c in load_corpus(DEFAULT_DIR):
+        if c.category != "classed":
+            assert c.class_info is None and not any("lassif" in f for f in c.mapping["fields"]), c.id

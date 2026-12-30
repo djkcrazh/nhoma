@@ -1,0 +1,16 @@
+Pig Ref,Sex Type,Cast.,Date Sold,Weight,Birthday,Age Classification
+PRM0001,Boar,No,,174,23/01/2024,Finisher
+PRM0002,Sow,n/a,,199,11/02/2025,Finisher
+PRM0003,Sow,n/a,,234,04/10/2024,Finisher
+PRM0004,Sow,n/a,,161,10/07/2023,Finisher
+PRM0005,Gilt,n/a,,73,23/02/2026,Grower
+PRM0006,Gilt,n/a,,138,29/10/2025,Finisher
+PRM0007,Barrow,Yes,,75,21/02/2026,Grower
+PRM0008,Barrow,Yes,,103,28/12/2025,Finisher
+PRM0009,Boar,No,,122,28/11/2025,Finisher
+PRM0010,Barrow,Yes,,55,22/03/2026,Grower
+PRM0011,Gilt,n/a,,106,01/01/2026,Finisher
+PRM0012,Gilt,n/a,,32,02/05/2026,Weaner
+PRM0013,Gilt,n/a,,44,09/04/2026,Weaner
+PRM0014,Barrow,Yes,,154,21/09/2025,Finisher
+PRM0015,Boar,No,,103,23/12/2025,Finisher

@@ -38,6 +38,26 @@ export const IMPORT_COLUMNS = [
 // Python: `ImportColumn = Literal["tagId", "breed", "sex", ...]`
 export type ImportColumn = (typeof IMPORT_COLUMNS)[number];
 
+// THE THREE "CLASSIFICATION" COLUMNS a farm file may carry: how the farm CALLS a pig (see classes.ts).
+//   ageClassification     a column of age classes     (piglet, weaner, grower, finisher)
+//   genderClassification  a column of sex classes     (boar, sow, gilt, barrow)
+//   classification        one column that mixes both  (one class per row)
+//
+// WHY THEY ARE NOT IN IMPORT_COLUMNS (a decision, measured on 2026-12-29)
+//   IMPORT_COLUMNS means "a field Nhoma STORES on a pig". It drives the template CSV, the shape of an
+//   ImportRow (validate.ts), the database write, defaultMapping() and the nine dropdowns on the mapping
+//   screen. These three are not stored: an age class is derived from the birth date, and a sex class only
+//   helps fill in sex/castrated. Adding them there would put three fake fields into the template, the row
+//   type and every loop that expects a real pig field. So they live in this separate list, and the few
+//   places that must know about a mapped class column (the mapping schema, the checks, the mapping
+//   screen) accept `MappableField` = either kind.
+// Python: CLASSIFICATION_COLUMNS = ("ageClassification", "genderClassification", "classification")
+export const CLASSIFICATION_COLUMNS = ["ageClassification", "genderClassification", "classification"] as const;
+export type ClassificationColumn = (typeof CLASSIFICATION_COLUMNS)[number];
+
+/** Any field a mapping can name: a stored pig field or a classification column. Python: `Literal[...]` union. */
+export type MappableField = ImportColumn | ClassificationColumn;
+
 // Which of those columns every pig MUST have (a pig with no ID, breed, sex or birth
 // date is rejected). `readonly ImportColumn[]` = a list you are not allowed to modify.
 // Python: `REQUIRED_IMPORT_COLUMNS: Sequence[ImportColumn] = ("tagId", "breed", "sex", "dateOfBirth")`

@@ -1,0 +1,35 @@
+Pig Tag,Birth Weight (kg),Sex Type,Age Class,Sex,Birthday,Weight,Breed
+PIG_001,1.0,boar,finisher,Boar,11.02.2024,201,Duroc
+PIG_002,1.7,sow,finisher,Sow,04.06.2024,172,Landrace
+PIG_003,1.6,sow,finisher,Sow,03.02.2024,178,Duroc
+PIG_004,1.9,sow,finisher,Sow,04.10.2024,218,Landrace
+PIG_005,1.4,sow,finisher,Sow,02.08.2024,234,Mixed Breed
+PIG_006,1.0,barrow,grower,Boar,29.01.2026,83,Duroc
+PIG_007,1.6,boar,weaner,Boar,24.05.2026,21,Large White
+PIG_008,1.7,maiden,weaner,Sow,20.05.2026,25,Duroc
+PIG_009,1.5,maiden,weaner,Sow,16.04.2026,40,Landrace
+PIG_010,1.5,barrow,finisher,Boar,10.10.2025,140,Local
+PIG_011,1.6,boar,finisher,Boar,05.10.2025,153,Landrace
+PIG_012,1.7,boar,weaner,Boar,04.05.2026,36,Duroc
+PIG_013,1.0,maiden,finisher,Sow,11.01.2026,95,Landrace
+PIG_014,1.3,boar,finisher,Boar,07.11.2025,134,Duroc
+PIG_015,1.9,maiden,grower,Sow,28.01.2026,88,Large White
+PIG_016,1.4,boar,sucker,Boar,31.05.2026,19,Large White
+PIG_017,1.1,maiden,finisher,Sow,01.10.2025,156,Duroc
+PIG_018,1.0,boar,grower,Boar,13.02.2026,73,Local
+PIG_019,1.2,boar,finisher,Boar,08.12.2025,117,Landrace
+PIG_020,1.6,maiden,weaner,Sow,12.04.2026,47,Duroc
+PIG_021,1.1,barrow,grower,Boar,25.02.2026,69,Duroc
+PIG_022,1.4,maiden,finisher,Sow,09.11.2025,129,Large White
+PIG_023,1.1,maiden,finisher,Sow,06.10.2025,149,Mixed Breed
+PIG_024,1.3,barrow,finisher,Boar,14.12.2025,114,Large White
+PIG_025,1.3,boar,grower,Boar,28.03.2026,52,Large White
+PIG_026,1.5,barrow,finisher,Boar,06.01.2026,101,Local
+PIG_027,1.5,boar,weaner,Boar,10.05.2026,28,Mixed Breed
+PIG_028,1.6,boar,finisher,Boar,06.11.2025,135,Duroc
+PIG_029,1.5,barrow,weaner,Boar,07.04.2026,51,Local
+PIG_030,1.0,boar,grower,Boar,03.03.2026,70,Duroc
+PIG_031,1.7,barrow,grower,Boar,21.03.2026,58,Duroc
+PIG_032,1.8,barrow,weaner,Boar,08.04.2026,45,Duroc
+PIG_033,1.6,boar,finisher,Boar,05.11.2025,134,Mixed Breed
+PIG_034,1.1,maiden,finisher,Sow,14.09.2025,165,Duroc

@@ -1,0 +1,19 @@
+﻿Pig Number,Breed Type,Dam,Observation,Pig Sex,Birth Dt,Date Weaned,Sire No,Live Wt (kg),Colour,Stage
+GH-001,Landrace,,sow’s first litter,Boar,25/02/2024,24/03/2024,,159,Black,FINISHER
+GH-002,Local,,,Sow,01/11/2024,29/11/2024,,184,White,FINISHER
+GH-003,Mixed Breed,,,Sow,18/07/2024,15/08/2024,,251,White,GROWER
+GH-004,Large White,,,Sow,17/01/2024,14/02/2024,,160,1,FINISHER
+GH-005,Mixed Breed,GH-003,,Barrow,10/05/2026,07/06/2026,GH-001,35,White,GROWER
+GH-006,Large White,GH-003,weaned at 28 days,Gilt,05/01/2026,02/02/2026,,98,A,GROWER
+GH-007,Mixed Breed,GH-004,,Boar,16/04/2026,14/05/2026,GH-001,42,2,WEANER
+GH-008,Local,GH-003,good mother,Barrow,02/05/2026,30/05/2026,GH-001,38,A,PIGLET
+GH-009,Local,GH-002,to be sold,Boar,24/12/2025,21/01/2026,,106,2,FINISHER
+GH-010,Local,,,Barrow,25/12/2025,22/01/2026,,109,3,FINISHER
+GH-011,Landrace,GH-003,pen 3,Boar,20/12/2025,17/01/2026,GH-001,105,A,WEANER
+GH-012,Local,,sick – treated,Boar,10/12/2025,07/01/2026,GH-001,107,Black,FINISHER
+GH-013,Large White,,sick – treated,Gilt,11/11/2025,09/12/2025,GH-001,129,1,FINISHER
+GH-014,Mixed Breed,GH-002,pen 3,Gilt,22/02/2026,22/03/2026,,69,A,GROWER
+GH-015,Mixed Breed,GH-004,weaned at 28 days,Barrow,05/01/2026,02/02/2026,,102,1,GROWER
+GH-016,Large White,GH-002,good mother,Boar,21/01/2026,18/02/2026,GH-001,90,3,GROWER
+GH-017,Large White,,vaccinated,Gilt,18/09/2025,16/10/2025,GH-001,157,White,FINISHER
+GH-018,Duroc,GH-002,,Barrow,22/02/2026,22/03/2026,,72,A,GROWER

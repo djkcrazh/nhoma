@@ -7,7 +7,7 @@ import pytest
 
 from nhoma_evals.arms import Baseline, Empty, Oracle
 from nhoma_evals.corpus import load_corpus
-from nhoma_evals.grade import _without_human_claims, evaluate_arm, human_fix, row_matches, score_proposal
+from nhoma_evals.grade import CLASS_FIELDS, _without_human_claims, evaluate_arm, human_fix, row_matches, score_proposal
 
 
 class Tweaked:
@@ -152,13 +152,29 @@ def test_baseline_is_right_on_taught_headers_and_wrong_on_untaught_ones(baseline
     seen = unseen = 0
     for r in supported(baseline_run["flagged"]):
         for f, outcome in r.fields.items():
-            if outcome == "invented":
+            if outcome == "invented" or f in CLASS_FIELDS:          # class columns: see the next test (values can rescue an unseen header)
                 continue
             if f in r.unseen_fields:
                 unseen += outcome == "ok"
             else:
                 seen += outcome != "ok"
     assert seen == 0 and unseen == 0
+
+
+def test_baseline_finds_every_taught_class_header_and_some_untaught_ones_by_their_values(baseline_run):
+    seen = unseen_ok = unseen_n = 0
+    for r in supported(baseline_run["flagged"]):
+        for f in CLASS_FIELDS:
+            outcome = r.fields.get(f)
+            if outcome is None or outcome == "invented":
+                continue
+            if f in r.unseen_fields:
+                unseen_n += 1
+                unseen_ok += outcome == "ok"
+            else:
+                seen += outcome != "ok"
+    assert seen == 0                                         # a taught header is always found
+    assert 0 < unseen_ok < unseen_n                          # value detection rescues some unseen headers, not all (e.g. farm words)
 
 
 def test_baseline_after_a_diligent_human_is_perfect_but_costs_effort(baseline_run, oracle_run):

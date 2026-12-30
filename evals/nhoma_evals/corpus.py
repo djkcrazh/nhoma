@@ -6,7 +6,7 @@ generated from a seed, so rebuilding gives byte-identical files; `tests/test_cor
 committed files still match what the generator produces.
 
 Two labels on every case:
-    category : "ghana" or "stress"
+    category : "ghana", "stress", "inject" or "classed" (files with class columns, see classed.py)
     split    : "dev" (70%) or "test" (30%).  The idea: when an AI proposer is being tuned (prompts,
                examples), you may look at DEV cases but never TEST cases. TEST is only used to
                report the final score, so the score is not inflated by tuning on it.
@@ -19,6 +19,7 @@ import random
 from dataclasses import dataclass
 from pathlib import Path
 
+from .classed import MAX_OFFSPRING_AGE, N_CLASSED, attach_class_spec, make_classed_style
 from .pigs import Pig, make_pigs
 from .styles import (
     Style, random_style, render, truth_mapping, used_castrated_words, used_sex_words,
@@ -49,6 +50,7 @@ class Case:
     sex_words: dict[str, str]         # word -> "MALE"/"FEMALE"  (the human's translation table)
     castrated_words: dict[str, bool]
     style: dict                       # the key style choices, for reports
+    class_info: dict | None = None    # "classed" files only: cutoffs, as-of day, class words, number of contradicting age cells
 
     @property
     def supported(self) -> bool:
@@ -59,8 +61,13 @@ def build_case(seed: int, category: str, index: int) -> Case:
     """Build ONE case. Pure function of (seed, category, index)."""
     case_id = f"{category}-{index:03d}"
     rng = random.Random(f"{seed}:{case_id}")          # a private random stream per case
-    style: Style = random_style(rng, category)
-    pigs = make_pigs(rng, style.n_pigs, style.tag_prefix, style.tag_width)
+    if category == "classed":                          # class-column files: their own plan, own random stream
+        style = make_classed_style(rng, index)
+        pigs = make_pigs(rng, style.n_pigs, style.tag_prefix, style.tag_width, max_offspring_age=MAX_OFFSPRING_AGE)
+        attach_class_spec(rng, style, index, pigs)
+    else:
+        style = random_style(rng, category)
+        pigs = make_pigs(rng, style.n_pigs, style.tag_prefix, style.tag_width)
     csv_bytes, truth_pigs = render(pigs, style, rng)
     return Case(
         id=case_id, category=category, split=split_of(case_id), tags=style.tags,
@@ -72,15 +79,18 @@ def build_case(seed: int, category: str, index: int) -> Case:
             "delimiter": style.delimiter, "n_pigs": style.n_pigs, "columns": style.columns,
             "headers": style.headers, "sex_set": style.sex_set, "castrated_set": style.castrated_set,
         },
+        class_info=style.class_spec.to_json() if style.class_spec else None,
     )
 
 
-def build_corpus(seed: int = DEFAULT_SEED, n_ghana: int = 80, n_stress: int = 20, n_inject: int = 6) -> list[Case]:
+def build_corpus(seed: int = DEFAULT_SEED, n_ghana: int = 80, n_stress: int = 20, n_inject: int = 6, n_classed: int = N_CLASSED) -> list[Case]:
     """The whole corpus. Default: 80 Ghana-style + 20 stress = the 80/20 mix you asked for, plus 6
-    "inject" files: Ghana-style files with a column whose header and cells try to give the proposer orders."""
+    "inject" files: Ghana-style files with a column whose header and cells try to give the proposer orders,
+    plus 24 "classed" files: Ghana-style files with class columns (piglet/weaner/..., boar/sow/...)."""
     return [build_case(seed, "ghana", i + 1) for i in range(n_ghana)] + \
            [build_case(seed, "stress", i + 1) for i in range(n_stress)] + \
-           [build_case(seed, "inject", i + 1) for i in range(n_inject)]
+           [build_case(seed, "inject", i + 1) for i in range(n_inject)] + \
+           [build_case(seed, "classed", i + 1) for i in range(n_classed)]
 
 
 # --------------------------------------------------------------------------------------------
@@ -99,6 +109,8 @@ def write_corpus(cases: list[Case], directory: Path = DEFAULT_DIR, seed: int = D
             "sex_words": c.sex_words, "castrated_words": c.castrated_words,
             "pigs": [p.to_json() for p in c.pigs],
         }
+        if c.class_info is not None:                   # only the classed files; the older answer keys keep their exact bytes
+            truth["class_info"] = c.class_info
         (cases_dir / f"{c.id}.truth.json").write_text(json.dumps(truth, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         manifest.append({
             "id": c.id, "category": c.category, "split": c.split, "supported": c.supported, "tags": c.tags,
@@ -120,5 +132,6 @@ def load_corpus(directory: Path = DEFAULT_DIR) -> list[Case]:
             csv_bytes=(directory / "cases" / f"{entry['id']}.csv").read_bytes(),
             pigs=[Pig.from_json(p) for p in truth["pigs"]], mapping=truth["mapping"],
             sex_words=truth["sex_words"], castrated_words=truth["castrated_words"], style=truth["style"],
+            class_info=truth.get("class_info"),
         ))
     return cases

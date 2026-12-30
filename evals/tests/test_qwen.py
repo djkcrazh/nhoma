@@ -111,6 +111,46 @@ def test_bad_words_in_the_tables_are_dropped_not_trusted():
     assert t["sexValues"] == {"Sow": "FEMALE"} and t["castratedValues"] == {"Y": True}
 
 
+# ---- class columns and class words -----------------------------------------------------------------------------------
+def test_the_three_class_fields_are_in_the_guide_the_schema_and_the_mapping():
+    for f in ("ageClassification", "genderClassification", "classification"):
+        assert f in FIELDS
+    schema = build_schema(HEADERS)
+    assert {"ageClassification", "genderClassification", "classification"} <= set(schema["properties"]["columns"]["properties"])
+    meanings = schema["properties"]["classWords"]["items"]["properties"]["meaning"]["enum"]
+    assert sorted(meanings) == sorted(["piglet", "weaner", "grower", "finisher", "boar", "sow", "gilt", "barrow"])
+
+
+def test_the_prompt_defines_the_classes_but_does_not_contain_the_corpus_farm_words():
+    from nhoma_evals.class_words import AGE_SYNONYMS, SEX_SYNONYMS
+    system = build_messages(HEADERS, [])[0]["content"]
+    for word in ("piglet", "weaner", "grower", "finisher", "boar", "sow", "gilt", "barrow", "classWords"):
+        assert word in system
+    import re
+    leaked = [w for ws in (*AGE_SYNONYMS.values(), *SEX_SYNONYMS.values()) for w in ws if re.search(rf"\b{w}s?\b", system, re.I)]   # whole words ("Stage" is not "Stag")
+    assert not leaked, f"the prompt gives away farm words used by the corpus: {leaked}"
+
+
+def test_class_words_become_a_word_table_and_bad_ones_are_dropped():
+    answer = good_answer(classWords=[{"word": "Sucker", "meaning": "piglet"}, {"word": "Cow", "meaning": "cow"},
+                                     {"word": " ", "meaning": "boar"}, {"word": "x" * 300, "meaning": "sow"}])
+    answer["columns"]["classification"] = "Class"
+    m = assemble_mapping(answer, HEADERS + ["Class"])
+    assert m["fields"]["classification"] == {"source": "Class"}
+    assert m["transforms"]["classValues"] == {"Sucker": "piglet"}
+    assert assemble_mapping(good_answer(), HEADERS)["transforms"]["classValues"] == {}       # no classWords at all is fine
+
+
+def test_hybrid_takes_a_class_column_from_the_model_when_the_baseline_found_none_and_merges_class_words():
+    base = mapping({"tagId": "Pig No"})
+    model = mapping({"classification": "Stage"})
+    model["transforms"]["classValues"] = {"Sucker": "piglet"}
+    h = merge_hybrid(base, model)
+    assert h["fields"]["classification"] == {"source": "Stage"} and h["transforms"]["classValues"] == {"Sucker": "piglet"}
+    base["fields"]["ageClassification"] = {"source": "Stage"}
+    assert merge_hybrid(base, model)["fields"]["classification"] == {"source": None}         # the baseline already used that column
+
+
 # ---- the model arm: retries and stats ---------------------------------------------------------------------------------
 def make_reads(cids):
     return {cid: {"headers": HEADERS, "records": [{"Pig No": "A1", "Gender": "F", "Born": "01/02/2024", "Live Weight": "80"}]} for cid in cids}

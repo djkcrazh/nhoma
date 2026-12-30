@@ -1,0 +1,642 @@
+{
+ "id": "classed-012",
+ "category": "classed",
+ "split": "test",
+ "tags": [
+  "date:dd/MM/yyyy",
+  "enc:utf-8-sig",
+  "sex:none",
+  "unseen_headers",
+  "class:gender",
+  "class:no_sex_column",
+  "class:farm_words"
+ ],
+ "gap_reasons": [],
+ "encoding": "utf-8-sig",
+ "style": {
+  "date_fmt": "dd/MM/yyyy",
+  "number_fmt": "en",
+  "weight_unit": "kg",
+  "delimiter": ",",
+  "n_pigs": 43,
+  "columns": [
+   "motherTagId",
+   "tagId",
+   "genderClassification",
+   "dateOfBirth",
+   "breed",
+   "weightKg"
+  ],
+  "headers": {
+   "tagId": "Pig #",
+   "dateOfBirth": "Birth Date",
+   "breed": "Breed Type",
+   "weightKg": "Wt (kg)",
+   "motherTagId": "Dam",
+   "genderClassification": "Gender Classification"
+  },
+  "sex_set": "female_male",
+  "castrated_set": "yes_no"
+ },
+ "mapping": {
+  "version": 1,
+  "fields": {
+   "tagId": {
+    "source": "Pig #"
+   },
+   "breed": {
+    "source": "Breed Type"
+   },
+   "sex": {
+    "source": null
+   },
+   "dateOfBirth": {
+    "source": "Birth Date"
+   },
+   "weightKg": {
+    "source": "Wt (kg)"
+   },
+   "motherTagId": {
+    "source": "Dam"
+   },
+   "fatherTagId": {
+    "source": null
+   },
+   "castrated": {
+    "source": null
+   },
+   "notes": {
+    "source": null
+   },
+   "genderClassification": {
+    "source": "Gender Classification"
+   }
+  },
+  "transforms": {
+   "sexValues": {
+    "Female": "FEMALE",
+    "Male": "MALE"
+   },
+   "dateFormat": "dd/MM/yyyy",
+   "dateFormatConfirmed": true,
+   "weightUnit": "kg",
+   "numberFormat": "en",
+   "numberFormatConfirmed": true,
+   "castratedValues": {
+    "Yes": true,
+    "No": false
+   },
+   "classValues": {
+    "Stud": "boar",
+    "Maiden": "gilt"
+   }
+  }
+ },
+ "sex_words": {
+  "Female": "FEMALE",
+  "Male": "MALE"
+ },
+ "castrated_words": {
+  "Yes": true,
+  "No": false
+ },
+ "pigs": [
+  {
+   "tag": "NP-001",
+   "breed": "Local",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2024-08-08",
+   "weight_kg": 200.0,
+   "mother": null,
+   "father": null,
+   "castrated": false,
+   "notes": ""
+  },
+  {
+   "tag": "NP-002",
+   "breed": "Duroc",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2024-05-20",
+   "weight_kg": 173.0,
+   "mother": null,
+   "father": null,
+   "castrated": false,
+   "notes": ""
+  },
+  {
+   "tag": "NP-003",
+   "breed": "Local",
+   "sex": "FEMALE",
+   "role": "sow",
+   "date_of_birth": "2024-04-08",
+   "weight_kg": 216.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-004",
+   "breed": "Landrace",
+   "sex": "FEMALE",
+   "role": "sow",
+   "date_of_birth": "2024-04-30",
+   "weight_kg": 224.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-005",
+   "breed": "Local",
+   "sex": "FEMALE",
+   "role": "sow",
+   "date_of_birth": "2023-07-08",
+   "weight_kg": 257.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-006",
+   "breed": "Mixed Breed",
+   "sex": "FEMALE",
+   "role": "sow",
+   "date_of_birth": "2024-11-10",
+   "weight_kg": 230.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-007",
+   "breed": "Large White",
+   "sex": "FEMALE",
+   "role": "sow",
+   "date_of_birth": "2023-10-06",
+   "weight_kg": 152.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-008",
+   "breed": "Local",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-04-30",
+   "weight_kg": 35.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-009",
+   "breed": "Mixed Breed",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2025-09-15",
+   "weight_kg": 156.0,
+   "mother": null,
+   "father": null,
+   "castrated": false,
+   "notes": ""
+  },
+  {
+   "tag": "NP-010",
+   "breed": "Large White",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2025-12-11",
+   "weight_kg": 115.0,
+   "mother": "NP-007",
+   "father": null,
+   "castrated": false,
+   "notes": ""
+  },
+  {
+   "tag": "NP-011",
+   "breed": "Large White",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-04-08",
+   "weight_kg": 52.0,
+   "mother": "NP-004",
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-012",
+   "breed": "Landrace",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-05-11",
+   "weight_kg": 32.0,
+   "mother": "NP-004",
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-013",
+   "breed": "Mixed Breed",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-02-28",
+   "weight_kg": 68.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-014",
+   "breed": "Landrace",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2025-11-21",
+   "weight_kg": 120.0,
+   "mother": "NP-006",
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-015",
+   "breed": "Duroc",
+   "sex": "MALE",
+   "role": "barrow",
+   "date_of_birth": "2026-01-07",
+   "weight_kg": 100.0,
+   "mother": null,
+   "father": null,
+   "castrated": true,
+   "notes": ""
+  },
+  {
+   "tag": "NP-016",
+   "breed": "Large White",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2025-10-19",
+   "weight_kg": 145.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-017",
+   "breed": "Landrace",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2025-10-29",
+   "weight_kg": 140.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-018",
+   "breed": "Local",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2026-01-01",
+   "weight_kg": 97.0,
+   "mother": "NP-004",
+   "father": null,
+   "castrated": false,
+   "notes": ""
+  },
+  {
+   "tag": "NP-019",
+   "breed": "Landrace",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-02-24",
+   "weight_kg": 78.0,
+   "mother": "NP-003",
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-020",
+   "breed": "Local",
+   "sex": "MALE",
+   "role": "barrow",
+   "date_of_birth": "2026-03-21",
+   "weight_kg": 59.0,
+   "mother": "NP-003",
+   "father": null,
+   "castrated": true,
+   "notes": ""
+  },
+  {
+   "tag": "NP-021",
+   "breed": "Landrace",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2025-11-22",
+   "weight_kg": 123.0,
+   "mother": "NP-005",
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-022",
+   "breed": "Duroc",
+   "sex": "MALE",
+   "role": "barrow",
+   "date_of_birth": "2025-10-15",
+   "weight_kg": 142.0,
+   "mother": null,
+   "father": null,
+   "castrated": true,
+   "notes": ""
+  },
+  {
+   "tag": "NP-023",
+   "breed": "Mixed Breed",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-01-01",
+   "weight_kg": 100.0,
+   "mother": "NP-006",
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-024",
+   "breed": "Landrace",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-03-17",
+   "weight_kg": 66.0,
+   "mother": "NP-007",
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-025",
+   "breed": "Local",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-02-21",
+   "weight_kg": 80.0,
+   "mother": "NP-004",
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-026",
+   "breed": "Landrace",
+   "sex": "MALE",
+   "role": "barrow",
+   "date_of_birth": "2025-09-13",
+   "weight_kg": 162.0,
+   "mother": "NP-007",
+   "father": null,
+   "castrated": true,
+   "notes": ""
+  },
+  {
+   "tag": "NP-027",
+   "breed": "Mixed Breed",
+   "sex": "MALE",
+   "role": "barrow",
+   "date_of_birth": "2025-12-10",
+   "weight_kg": 117.0,
+   "mother": null,
+   "father": null,
+   "castrated": true,
+   "notes": ""
+  },
+  {
+   "tag": "NP-028",
+   "breed": "Duroc",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2026-04-24",
+   "weight_kg": 45.0,
+   "mother": "NP-003",
+   "father": null,
+   "castrated": false,
+   "notes": ""
+  },
+  {
+   "tag": "NP-029",
+   "breed": "Mixed Breed",
+   "sex": "MALE",
+   "role": "barrow",
+   "date_of_birth": "2025-09-15",
+   "weight_kg": 160.0,
+   "mother": "NP-005",
+   "father": null,
+   "castrated": true,
+   "notes": ""
+  },
+  {
+   "tag": "NP-030",
+   "breed": "Local",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-05-13",
+   "weight_kg": 32.0,
+   "mother": "NP-006",
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-031",
+   "breed": "Mixed Breed",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-04-17",
+   "weight_kg": 37.0,
+   "mother": "NP-005",
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-032",
+   "breed": "Landrace",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2025-10-04",
+   "weight_kg": 150.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-033",
+   "breed": "Local",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2026-04-12",
+   "weight_kg": 48.0,
+   "mother": "NP-005",
+   "father": null,
+   "castrated": false,
+   "notes": ""
+  },
+  {
+   "tag": "NP-034",
+   "breed": "Mixed Breed",
+   "sex": "MALE",
+   "role": "barrow",
+   "date_of_birth": "2025-11-15",
+   "weight_kg": 120.0,
+   "mother": "NP-007",
+   "father": null,
+   "castrated": true,
+   "notes": ""
+  },
+  {
+   "tag": "NP-035",
+   "breed": "Local",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-05-13",
+   "weight_kg": 28.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-036",
+   "breed": "Large White",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2025-11-02",
+   "weight_kg": 129.0,
+   "mother": "NP-007",
+   "father": null,
+   "castrated": false,
+   "notes": ""
+  },
+  {
+   "tag": "NP-037",
+   "breed": "Duroc",
+   "sex": "MALE",
+   "role": "barrow",
+   "date_of_birth": "2025-11-09",
+   "weight_kg": 129.0,
+   "mother": null,
+   "father": null,
+   "castrated": true,
+   "notes": ""
+  },
+  {
+   "tag": "NP-038",
+   "breed": "Duroc",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2025-10-26",
+   "weight_kg": 133.0,
+   "mother": "NP-003",
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-039",
+   "breed": "Landrace",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2025-11-25",
+   "weight_kg": 125.0,
+   "mother": "NP-004",
+   "father": null,
+   "castrated": false,
+   "notes": ""
+  },
+  {
+   "tag": "NP-040",
+   "breed": "Large White",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2026-01-11",
+   "weight_kg": 92.0,
+   "mother": "NP-003",
+   "father": null,
+   "castrated": false,
+   "notes": ""
+  },
+  {
+   "tag": "NP-041",
+   "breed": "Landrace",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-02-14",
+   "weight_kg": 75.0,
+   "mother": null,
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  },
+  {
+   "tag": "NP-042",
+   "breed": "Local",
+   "sex": "MALE",
+   "role": "boar",
+   "date_of_birth": "2025-09-24",
+   "weight_kg": 153.0,
+   "mother": "NP-007",
+   "father": null,
+   "castrated": false,
+   "notes": ""
+  },
+  {
+   "tag": "NP-043",
+   "breed": "Mixed Breed",
+   "sex": "FEMALE",
+   "role": "gilt",
+   "date_of_birth": "2026-04-23",
+   "weight_kg": 33.0,
+   "mother": "NP-007",
+   "father": null,
+   "castrated": null,
+   "notes": ""
+  }
+ ],
+ "class_info": {
+  "scenario": "gender",
+  "has_sex_column": false,
+  "cutoffs": {
+   "weanerFrom": 35,
+   "growerFrom": 91,
+   "finisherFrom": 154
+  },
+  "as_of": "2026-06-30",
+  "class_values": {
+   "Stud": "boar",
+   "Maiden": "gilt"
+  },
+  "words": {
+   "Barrow": "barrow",
+   "Maiden": "gilt",
+   "Sow": "sow",
+   "Stud": "boar"
+  },
+  "wrong_age_claims": 0
+ }
+}

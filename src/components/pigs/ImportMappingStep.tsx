@@ -17,13 +17,15 @@
 // =============================================================================
 
 import { useMemo } from "react";
-import { IMPORT_COLUMNS, REQUIRED_IMPORT_COLUMNS, type ImportColumn } from "@/lib/import/columns";
+import { CLASSIFICATION_COLUMNS, IMPORT_COLUMNS, REQUIRED_IMPORT_COLUMNS, type MappableField } from "@/lib/import/columns";
+import { AGE_CLASSES, SEX_CLASSES, builtinClass, resolveClass, type CanonicalClass } from "@/lib/import/classes";
 import {
   DATE_FORMATS,
   applyMapping,
   castratedResolver,
   dateOrderAlternative,
   effectiveCell,
+  effectiveSex,
   hasValueSource,
   isAmbiguousNumber,
   isFemale,
@@ -46,7 +48,7 @@ import {
   type MappingWarning,
 } from "@/lib/import/suggest";
 
-const FIELD_LABELS: Record<ImportColumn, string> = {
+const FIELD_LABELS: Record<MappableField, string> = {
   tagId: "Pig ID (tag)",
   breed: "Breed",
   sex: "Sex",
@@ -56,6 +58,14 @@ const FIELD_LABELS: Record<ImportColumn, string> = {
   fatherTagId: "Father's tag",
   castrated: "Castrated",
   notes: "Notes",
+  ageClassification: "Age class (piglet, weaner ...)",
+  genderClassification: "Sex class (boar, sow ...)",
+  classification: "Class (age or sex, one per row)",
+};
+
+const CLASS_LABELS: Record<CanonicalClass, string> = {
+  piglet: "Piglet", weaner: "Weaner", grower: "Grower", finisher: "Finisher",
+  boar: "Boar", sow: "Sow", gilt: "Gilt", barrow: "Barrow",
 };
 
 const MAX_VALUES_SHOWN = 30;
@@ -92,6 +102,10 @@ function describeProblem(p: MappingProblem, format: DateFormat, numberFormat: Nu
       return `Say whether ${quoted(p.values)} mean male or female (${plural(p.rows, "row")}).`;
     case "unknownCastratedValues":
       return `Say whether ${quoted(p.values)} mean castrated or not (${plural(p.rows, "row")}).`;
+    case "unknownClassValues":
+      return `Say what ${quoted(p.values)} mean in the class column (${plural(p.rows, "row")}).`;
+    case "classConflict":
+      return `${plural(p.count, "row")} give a class that contradicts the sex or castrated column (${p.example}). Check you chose the right columns.`;
   }
 }
 
@@ -105,6 +119,12 @@ function describeWarning(w: MappingWarning): string {
       return `${plural(w.rows, "row")} ${w.rows === 1 ? "has" : "have"} a sex we don't recognise (${quoted(w.values)}). Choose a meaning below, or they'll be listed as errors in the next step.`;
     case "strayCastratedValues":
       return `${plural(w.rows, "row")} ${w.rows === 1 ? "has" : "have"} a castrated value we don't recognise (${quoted(w.values)}). Choose a meaning below, or they'll be listed as errors in the next step.`;
+    case "strayClassValues":
+      return `${plural(w.rows, "row")} ${w.rows === 1 ? "has" : "have"} a class we don't recognise (${quoted(w.values)}). Choose a meaning below; unrecognised classes are ignored unless the sex depends on them.`;
+    case "strayClassConflicts":
+      return `${plural(w.count, "row")} give a class that contradicts the sex or castrated column (${w.example}). Those rows will be listed as errors in the next step.`;
+    case "ageClassMismatch":
+      return `${plural(w.count, "row")} name an age class that doesn't match the birth date (${w.example}). Pigs are still imported; the age class is not stored.`;
   }
 }
 
@@ -182,10 +202,10 @@ export function ImportMappingStep({
     const distinct = new Set<string>();
     for (const r of records) {
       const v = readCell(r, castratedSource);
-      if (v && !isFemale(toSex(readCell(r, sexSource)))) distinct.add(v);
+      if (v && !isFemale(effectiveSex(r, mapping, toSex))) distinct.add(v);
     }
     return [...distinct].sort((a, b) => Number(toCastrated(b) === undefined) - Number(toCastrated(a) === undefined)).slice(0, MAX_VALUES_SHOWN);
-  }, [records, castratedSource, sexSource, mapping]);
+  }, [records, castratedSource, mapping]);
 
   // Dates that read differently day-first vs month-first make the best examples for the confirmation.
   const orderExamples = useMemo(() => {
@@ -216,7 +236,21 @@ export function ImportMappingStep({
     [records, dateActive, mapping.fields.dateOfBirth],
   );
 
-  const setField = (field: ImportColumn, source: string | null) =>
+  // Class words in the file (Sow, Weaner, a farm's own "Sucker" ...). Words the importer does not understand
+  // come first so the cap never hides them; built-in words are shown but cannot be changed.
+  const classWords = useMemo(() => {
+    const sources = CLASSIFICATION_COLUMNS.map((f) => mapping.fields[f]?.source).filter((s): s is string => !!s);
+    const distinct = [...new Set(sources.flatMap((src) => records.map((r) => readCell(r, src)).filter(Boolean)))];
+    const unknown = (v: string) => resolveClass(v, mapping) === undefined;
+    return distinct.sort((a, b) => Number(unknown(b)) - Number(unknown(a))).slice(0, MAX_VALUES_SHOWN);
+  }, [records, mapping]);
+  const setClassValue = (v: string, to: CanonicalClass | "") => {
+    const key = v.toLowerCase();
+    const kept = Object.entries(mapping.transforms.classValues ?? {}).filter(([k]) => k.trim().toLowerCase() !== key);
+    setTransform({ classValues: Object.fromEntries(to ? [...kept, [v, to]] : kept) });
+  };
+
+  const setField = (field: MappableField, source: string | null) =>
     onChange({
       ...mapping,
       fields: { ...mapping.fields, [field]: { ...mapping.fields[field], source } },
@@ -320,6 +354,76 @@ export function ImportMappingStep({
             );
           })}
         </div>
+
+        {/* Optional class columns. They are not stored on the pig: a sex class can fill in a missing sex, and an
+            age class is only compared with the birth date. Open by default only when the file has one. */}
+        <details open={classWords.length > 0} className="rounded-lg border border-rule p-3">
+          <summary className="field-label cursor-pointer">Class columns (optional): piglet, weaner, boar, sow ...</summary>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            {CLASSIFICATION_COLUMNS.map((field) => {
+              const bad = problems.some((p) => p.kind === "unknownColumn" && p.field === field);
+              return (
+                <div key={field}>
+                  <label className="field-label" htmlFor={`map-${field}`}>
+                    {FIELD_LABELS[field]}
+                  </label>
+                  <select
+                    id={`map-${field}`}
+                    className={`select ${bad ? "input-error" : ""}`}
+                    value={mapping.fields[field]?.source ?? ""}
+                    onChange={(e) => setField(field, e.target.value || null)}
+                  >
+                    <option value="">— not in my file —</option>
+                    {headers.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+          {classWords.length > 0 && (
+            <fieldset className="mt-3">
+              <legend className="field-label">What your class words mean</legend>
+              <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                {classWords.map((v) => {
+                  const fixed = builtinClass(v); // Boar, Sows, Piglet ... are understood already
+                  const meaning = resolveClass(v, mapping);
+                  return (
+                    <label key={v} className="flex items-center justify-between gap-3 text-sm">
+                      <span className="font-tag">{v}</span>
+                      <select
+                        className={`select !w-auto ${meaning ? "" : "input-error"}`}
+                        value={meaning ?? ""}
+                        disabled={fixed !== undefined}
+                        onChange={(e) => setClassValue(v, e.target.value as CanonicalClass | "")}
+                        aria-label={`Meaning of ${v}`}
+                      >
+                        <option value="">— choose —</option>
+                        <optgroup label="Age class">
+                          {AGE_CLASSES.map((c) => (
+                            <option key={c} value={c}>
+                              {CLASS_LABELS[c]}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Sex class">
+                          {SEX_CLASSES.map((c) => (
+                            <option key={c} value={c}>
+                              {CLASS_LABELS[c]}
+                            </option>
+                          ))}
+                        </optgroup>
+                      </select>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
+        </details>
 
         {(sexValues.length > 0 || castratedValues.length > 0 || dateActive || weightActive) && (
           <div className="space-y-4 rounded-lg border border-rule p-4">

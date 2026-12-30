@@ -38,6 +38,12 @@ class Arm(Protocol):
         ...
 
 
+def _age_settings(case: Case) -> dict:
+    """Today (fixed) and the farm's cutoffs, passed along so the guesser's own warnings never depend on the calendar."""
+    from .grade import age_settings                     # imported here: grade.py imports this module
+    return age_settings(case)
+
+
 class Baseline:
     """ARM A: the app's own rule-based guesser, called through the real TypeScript code."""
 
@@ -45,7 +51,7 @@ class Baseline:
 
     def propose(self, cases: list[Case], reads: dict[str, dict]) -> dict[str, dict]:
         ops = [
-            {"id": c.id, "op": "suggest", "headers": reads[c.id]["headers"], "records": reads[c.id]["records"]}
+            {"id": c.id, "op": "suggest", "headers": reads[c.id]["headers"], "records": reads[c.id]["records"], **_age_settings(c)}
             for c in cases
             if "error" not in reads[c.id]
         ]

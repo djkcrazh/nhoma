@@ -1,0 +1,27 @@
+﻿Tag No,Mother,Sow/Boar Class,Date Sold,DOB,Breed Type,Growth Stage,Neutered
+GH-001,,Boars,,18/08/2024,Landrace,Finishers,No
+GH-002,,Sows,,02/01/2025,Local,Finishers,n/a
+GH-003,,Sows,,26/02/2025,Mixed Breed,Finishers,n/a
+GH-004,,Sows,,18/10/2024,Local,Finishers,n/a
+GH-005,,Gilts,,29/03/2026,Local,Weanlings,n/a
+GH-006,,Boars,,18/04/2026,Mixed Breed,Weanlings,No
+GH-007,GH-003,Stags,,03/09/2025,Large White,Finishers,Yes
+GH-008,GH-003,Boars,,21/12/2025,Large White,Finishers,No
+GH-009,,Stags,,24/01/2026,Duroc,Growers,Yes
+GH-010,GH-003,Gilts,,11/01/2026,Duroc,Finishers,n/a
+GH-011,GH-002,Boars,,09/12/2025,Duroc,Finishers,No
+GH-012,GH-004,Gilts,,23/04/2026,Duroc,Weanlings,n/a
+GH-013,GH-002,Gilts,,04/01/2026,Local,Finishers,n/a
+GH-014,GH-004,Gilts,,19/01/2026,Duroc,Growers,n/a
+GH-015,GH-002,Gilts,,22/03/2026,Local,Weanlings,n/a
+GH-016,,Boars,,07/09/2025,Large White,Finishers,No
+GH-017,,Stags,,25/09/2025,Local,Finishers,Yes
+GH-018,,Gilts,,22/11/2025,Mixed Breed,Finishers,n/a
+GH-019,,Gilts,,28/03/2026,Local,Weanlings,n/a
+GH-020,GH-003,Stags,,02/01/2026,Mixed Breed,Finishers,Yes
+GH-021,GH-002,Stags,,09/02/2026,Local,Growers,Yes
+GH-022,,Gilts,,31/05/2026,Mixed Breed,Piglets,n/a
+GH-023,,Boars,,31/01/2026,Duroc,Growers,No
+GH-024,GH-002,Stags,,25/03/2026,Duroc,Weanlings,Yes
+GH-025,,Gilts,,17/04/2026,Local,Weanlings,n/a
+GH-026,,Stags,,23/04/2026,Large White,Weanlings,Yes

@@ -24,13 +24,17 @@
 // TYPESCRIPT-FOR-PYTHON-READERS cheat sheet: see README.md in this folder.
 // =============================================================================
 
-import { IMPORT_COLUMNS, REQUIRED_IMPORT_COLUMNS, type ImportColumn } from "./columns";
+import { CLASSIFICATION_COLUMNS, IMPORT_COLUMNS, REQUIRED_IMPORT_COLUMNS, type ClassificationColumn, type ImportColumn, type MappableField } from "./columns";
+import { DEFAULT_CUTOFFS, ageClassOf, builtinClass, isAgeClass, isSexClass, type AgeCutoffs } from "./classes";
 import {
   DATE_FORMATS,
   castratedResolver,
+  classesOfRecord,
+  effectiveSex,
   dateOrderAlternative,
   defaultMapping,
   effectiveCell,
+  hasValueSource,
   isBlankPlaceholder,
   isFemale,
   needsDateOrderConfirmation,
@@ -70,20 +74,27 @@ import {
 // `betterFormat?:` marks an optional key.
 export type MappingProblem =
   | { kind: "missingField"; field: ImportColumn } // a required field has no column
-  | { kind: "unknownColumn"; field: ImportColumn; source: string } // the mapping names a column the file does not have
+  | { kind: "unknownColumn"; field: MappableField; source: string } // the mapping names a column the file does not have
   | { kind: "confirmDateOrder"; format: DateFormat; alternative: DateFormat } // a human must pick day-first or month-first
   | { kind: "unreadableDates"; count: number; example: string; betterFormat?: DateFormat } // most dates don't match the chosen style
   | { kind: "confirmNumberFormat"; format: NumberFormat } // a human must pick the number convention
   | { kind: "unreadableWeights"; count: number; example: string; betterFormat?: NumberFormat } // most weights don't match the convention
   | { kind: "unknownSexValues"; values: string[]; rows: number } // most sex words have no translation
-  | { kind: "unknownCastratedValues"; values: string[]; rows: number }; // most castrated words have no meaning
+  | { kind: "unknownCastratedValues"; values: string[]; rows: number } // most castrated words have no meaning
+  | { kind: "unknownClassValues"; values: string[]; rows: number } // most class words (Boar, Sucker ...) have no meaning: map them with classValues
+  | { kind: "classConflict"; count: number; example: string }; // most class cells contradict the row's sex / castrated cell (or each other)
 
 // The non-blocking cousins: only a few cells are affected.
 export type MappingWarning =
   | { kind: "strayDates"; count: number; example: string }
   | { kind: "strayWeights"; count: number; example: string }
   | { kind: "straySexValues"; values: string[]; rows: number }
-  | { kind: "strayCastratedValues"; values: string[]; rows: number };
+  | { kind: "strayCastratedValues"; values: string[]; rows: number }
+  | { kind: "strayClassValues"; values: string[]; rows: number } // a few class words with no meaning
+  | { kind: "strayClassConflicts"; count: number; example: string } // a few rows whose class contradicts their sex / castrated cell: those rows are rejected
+  // An age class written in the file is only a CLAIM; this says some claims disagree with the birth date
+  // (under the farm's cutoffs). Always a warning: the pig is imported, the class is never stored.
+  | { kind: "ageClassMismatch"; count: number; example: string };
 
 // Either kind. (Python: `Unresolved = Union[MappingProblem, MappingWarning]`.)
 export type Unresolved = MappingProblem | MappingWarning;
@@ -134,6 +145,16 @@ const HEADER_ALIASES: Record<ImportColumn, string[]> = {
   fatherTagId: ["father", "fathertagid", "fathertag", "sire", "pere", "idpere", "padre", "父亲", "父号", "父本"],
   castrated: ["castrated", "neutered", "castre", "castrado", "去势", "阉割", "已阉"],
   notes: ["notes", "note", "remarks", "comments", "comment", "observations", "notas", "observaciones", "备注", "说明"],
+};
+
+// Header names for the three CLASS columns (see classes.ts), also matched after normalizeKey.
+// A header only says "this column holds classes"; when every value in the column is a known class word,
+// the VALUES decide which of the three it is (see classColumnFamily below). Ambiguous words such as
+// "Type" or "Group" are left out on purpose: they are too often a pen, a litter or a health group.
+const CLASS_HEADER_ALIASES: Record<ClassificationColumn, string[]> = {
+  ageClassification: ["ageclassification", "ageclass", "agegroup", "agecategory", "agestage", "growthstage", "stage"],
+  genderClassification: ["genderclassification", "genderclass", "sexclassification", "sexclass"],
+  classification: ["classification", "class", "category", "pigtype"],
 };
 
 // ---------------------------------------------------------------------------
@@ -228,23 +249,47 @@ const isMajority = (bad: number, total: number) => total > 0 && bad * 2 >= total
 // A bundle of measurements about one file under one mapping (internal; not exported).
 interface Analysis {
   missing: ImportColumn[]; // required fields with no column
-  unknownColumns: { field: ImportColumn; source: string }[]; // mapped to a column that is not in the file
+  unknownColumns: { field: MappableField; source: string }[]; // mapped to a column that is not in the file
   dates: { total: number; bad: string[]; betterFormat?: DateFormat }; // how many dates, which ones can't be read
   weights: { total: number; bad: string[]; betterFormat?: NumberFormat };
   sex: { total: number; unknownValues: string[]; unknownRows: number };
   castrated: { total: number; unknownValues: string[]; unknownRows: number };
+  // The three class columns (all zero/empty when the mapping has none).
+  classes: {
+    filledRows: number; // rows with at least one class cell
+    unknownValues: string[]; // class words nobody understands (or of the wrong family for their column)
+    unknownRows: number; // rows with at least one such word
+    sexClassRows: number; // rows where a sex class was read (the base for judging conflicts)
+    conflictRows: number; // rows where the class contradicts the sex / castrated cell (or another class cell)
+    conflictExample: string; // one message, for the report
+    ageChecked: number; // rows with an age class AND a readable birth date
+    ageMismatches: number; // ... of which the class differs from the age class derived from the birth date
+    ageMismatchExample: string;
+  };
+}
+
+/** What the checks need besides the mapping and the rows: "today" and the farm's age cutoffs. */
+export interface CheckOptions {
+  /** The day to measure ages on. Tests and evaluations fix it; the app leaves it out (= today). */
+  now?: Date;
+  /** The farm's own age-class cutoffs. Not part of the mapping: they are farm settings. Defaults to DEFAULT_CUTOFFS. */
+  cutoffs?: AgeCutoffs;
 }
 
 /** One pass over the whole file, shared by checkMapping and mappingWarnings. */
 // Read the Analysis interface above first, then this function just fills it in, one field at a time.
-function analyze(mapping: ImportMapping, records: Record<string, unknown>[], headers?: readonly string[]): Analysis {
+function analyze(mapping: ImportMapping, records: Record<string, unknown>[], headers?: readonly string[], opts: CheckOptions = {}): Analysis {
   // column("sex") -> the farm's header for the sex column, or null if unmapped.
-  const column = (field: ImportColumn) => mapping.fields[field]?.source ?? null;
+  const column = (field: MappableField) => mapping.fields[field]?.source ?? null;
+
+  // A sex class column (Sow/Boar ...) can supply the sex of every pig, so a sex column is not "missing"
+  // when one is mapped. (Rows where it says nothing about sex fail validation one by one.)
+  const sexFromClasses = hasValueSource(mapping.fields.genderClassification) || hasValueSource(mapping.fields.classification);
 
   // Required fields that have no column (breed may instead have a default value like "Mixed Breed").
   const missing = REQUIRED_IMPORT_COLUMNS.filter((field) => {
     const hasDefault = field === "breed" && !!mapping.fields.breed?.default?.trim();
-    return !column(field) && !hasDefault;
+    return !column(field) && !hasDefault && !(field === "sex" && sexFromClasses);
   });
 
   // ---- UNKNOWN COLUMNS: a mapping may only point at columns that really exist in the file.
@@ -257,7 +302,7 @@ function analyze(mapping: ImportMapping, records: Record<string, unknown>[], hea
   const unknownColumns =
     !headers && records.length === 0
       ? []
-      : IMPORT_COLUMNS.flatMap((field) => {
+      : [...IMPORT_COLUMNS, ...CLASSIFICATION_COLUMNS].flatMap((field) => {
           const source = column(field);
           return source && !knownColumns.has(source) ? [{ field, source }] : [];
         });
@@ -312,13 +357,53 @@ function analyze(mapping: ImportMapping, records: Record<string, unknown>[], hea
   if (castratedSource) {
     for (const rec of records) {
       const v = readCell(rec, castratedSource);
-      if (!v || isFemale(toSex(readCell(rec, sexSource)))) continue; // sows are routinely "n/a"
+      if (!v || isFemale(effectiveSex(rec, mapping, toSex))) continue; // sows are routinely "n/a"
       castratedTotal++;
       if (toCastrated(v) === undefined) {
         unknownCastratedRows++;
         unknownCastrated.add(v);
       }
     }
+  }
+
+  // ---- CLASSES: unknown words, contradictions, and age classes that disagree with the birth date.
+  // readClasses is the SAME function applyMapping uses, so what is reported here is what gets imported.
+  const classes: Analysis["classes"] = {
+    filledRows: 0, unknownValues: [], unknownRows: 0, sexClassRows: 0, conflictRows: 0, conflictExample: "",
+    ageChecked: 0, ageMismatches: 0, ageMismatchExample: "",
+  };
+  if (CLASSIFICATION_COLUMNS.some((f) => hasValueSource(mapping.fields[f]))) {
+    const unknownWords = new Set<string>();
+    const today = (opts.now ?? new Date()).toISOString().slice(0, 10); // "2026-06-30"
+    const cutoffs = opts.cutoffs ?? DEFAULT_CUTOFFS;
+    for (const rec of records) {
+      const reading = classesOfRecord(rec, mapping, toSex, toCastrated);
+      if (reading.cells === 0) continue;
+      classes.filledRows++;
+      if (reading.unknownWords.length > 0) {
+        classes.unknownRows++;
+        for (const w of reading.unknownWords) unknownWords.add(w);
+      }
+      if (reading.sexClasses.length > 0 || reading.conflicts.length > 0) classes.sexClassRows++;
+      if (reading.conflicts.length > 0) {
+        classes.conflictRows++;
+        classes.conflictExample ||= reading.conflicts[0].message;
+      }
+      // Age claim versus birth date (only when the birth date is readable in the chosen style).
+      const dob = parseDate(effectiveCell(rec, mapping.fields.dateOfBirth), format);
+      if (reading.ageClasses.length > 0 && dob) {
+        const derived = ageClassOf(dob, today, cutoffs);
+        if (derived) {
+          classes.ageChecked++;
+          const wrong = reading.ageClasses.findIndex((c) => c !== derived);
+          if (wrong >= 0) {
+            classes.ageMismatches++;
+            classes.ageMismatchExample ||= `“${reading.ageWords[wrong]}” but born ${dob}, which makes a ${derived}`;
+          }
+        }
+      }
+    }
+    classes.unknownValues = [...unknownWords];
   }
 
   // `[...someSet]` turns a set into a list (Python: `list(some_set)`).
@@ -329,6 +414,7 @@ function analyze(mapping: ImportMapping, records: Record<string, unknown>[], hea
     weights: { total: weightCells.length, bad: badWeights, betterFormat: betterNumberFormat },
     sex: { total: sexTotal, unknownValues: [...unknownSex], unknownRows: unknownSexRows },
     castrated: { total: castratedTotal, unknownValues: [...unknownCastrated], unknownRows: unknownCastratedRows },
+    classes,
   };
 }
 
@@ -382,13 +468,21 @@ export function checkMapping(mapping: ImportMapping, records: Record<string, unk
   if (a.castrated.unknownValues.length > 0 && isMajority(a.castrated.unknownRows, a.castrated.total)) {
     problems.push({ kind: "unknownCastratedValues", values: a.castrated.unknownValues, rows: a.castrated.unknownRows });
   }
+  // The same majority rule for class words (fix with `classValues`) and for classes that contradict the row.
+  if (a.classes.unknownValues.length > 0 && isMajority(a.classes.unknownRows, a.classes.filledRows)) {
+    problems.push({ kind: "unknownClassValues", values: a.classes.unknownValues, rows: a.classes.unknownRows });
+  }
+  if (a.classes.conflictRows > 0 && isMajority(a.classes.conflictRows, a.classes.sexClassRows)) {
+    problems.push({ kind: "classConflict", count: a.classes.conflictRows, example: a.classes.conflictExample });
+  }
   return problems;
 }
 
 /** A few bad cells: shown on the mapping screen for awareness, reported per row in the validation report. */
 // The mirror image of checkMapping: the same findings, but only the ones where FEW cells are affected.
-export function mappingWarnings(mapping: ImportMapping, records: Record<string, unknown>[]): MappingWarning[] {
-  const a = analyze(mapping, records);
+// `opts` is only needed for the age-class check (it needs "today" and the farm's cutoffs).
+export function mappingWarnings(mapping: ImportMapping, records: Record<string, unknown>[], opts: CheckOptions = {}): MappingWarning[] {
+  const a = analyze(mapping, records, undefined, opts);
   const warnings: MappingWarning[] = [];
   if (a.dates.bad.length > 0 && !dateIsBlocking(a)) {
     warnings.push({ kind: "strayDates", count: a.dates.bad.length, example: a.dates.bad[0] });
@@ -402,7 +496,93 @@ export function mappingWarnings(mapping: ImportMapping, records: Record<string, 
   if (a.castrated.unknownValues.length > 0 && !isMajority(a.castrated.unknownRows, a.castrated.total)) {
     warnings.push({ kind: "strayCastratedValues", values: a.castrated.unknownValues, rows: a.castrated.unknownRows });
   }
+  if (a.classes.unknownValues.length > 0 && !isMajority(a.classes.unknownRows, a.classes.filledRows)) {
+    warnings.push({ kind: "strayClassValues", values: a.classes.unknownValues, rows: a.classes.unknownRows });
+  }
+  if (a.classes.conflictRows > 0 && !isMajority(a.classes.conflictRows, a.classes.sexClassRows)) {
+    warnings.push({ kind: "strayClassConflicts", count: a.classes.conflictRows, example: a.classes.conflictExample });
+  }
+  // Never blocking, however many disagree: the farm's real cutoffs may simply differ from the ones assumed.
+  if (a.classes.ageMismatches > 0) {
+    warnings.push({ kind: "ageClassMismatch", count: a.classes.ageMismatches, example: a.classes.ageMismatchExample });
+  }
   return warnings;
+}
+
+// ---------------------------------------------------------------------------
+// 6b. CLASS COLUMNS: which of the three is this column?
+// ---------------------------------------------------------------------------
+
+/**
+ * Looks at the distinct values of a column and says which class column it is, or undefined when it is not
+ * clearly one. Only BUILT-IN class words count here (Boar, Sows, Piglet ...): the guesser knows no farm words.
+ *   all age words   -> ageClassification        all sex words -> genderClassification
+ *   both families   -> classification           any other word -> undefined
+ * Python:
+ *     classes = {builtin_class(v) for v in values}
+ *     if None in classes or not classes: return None
+ *     ages, sexes = [c for c in classes if is_age(c)], [c for c in classes if is_sex(c)]
+ *     return "classification" if ages and sexes else "ageClassification" if ages else "genderClassification"
+ */
+function classColumnFamily(values: readonly string[]): ClassificationColumn | undefined {
+  if (values.length === 0) return undefined;
+  const classes = values.map((v) => builtinClass(v));
+  if (classes.some((c) => c === undefined)) return undefined;
+  const ages = classes.some((c) => c !== undefined && isAgeClass(c));
+  const sexes = classes.some((c) => c !== undefined && isSexClass(c));
+  return ages && sexes ? "classification" : ages ? "ageClassification" : "genderClassification";
+}
+
+/**
+ * Fills in the class columns of `mapping` (it only adds a key when it finds one, so a file without class
+ * columns gets exactly the mapping it always got). Two ways to find a class column:
+ *
+ *  1. BY HEADER ("Class", "Age Group", "Sex Class" ...). The header says "this holds classes"; if every value
+ *     is a built-in class word the values then decide which of the three it is, otherwise the header decides
+ *     (a column called "Class" holding "Sucker" and "Weaner" is still a class column; the farm word is left
+ *     for a person or a model to translate, and checkMapping says so).
+ *  2. BY VALUES, for any other unclaimed column whose cells are ALL built-in class words (at least two cells,
+ *     filled in at least half the rows). THE AMBIGUOUS CASE: a column of only sex words (Sow, Boar ...)
+ *     under an unrecognised header, in a file where no sex column was found, is NOT mapped. Today such a
+ *     column is left for the person to choose as the Sex column (the screen asks, nothing is silently lost),
+ *     and guessing "class" instead would change what existing files do. A sex-word column that is found
+ *     ALONGSIDE a sex column is a genuine second column and is mapped as genderClassification.
+ *
+ * `taken` = headers already used by another field (a header feeds at most one field).
+ */
+function suggestClassColumns(
+  mapping: ImportMapping,
+  headers: readonly string[],
+  sample: Record<string, unknown>[],
+  taken: Set<string>,
+): void {
+  const distinctValues = (h: string) => [...new Set(sample.map((r) => readCell(r, h)).filter(Boolean))];
+  const claim = (field: ClassificationColumn, header: string) => {
+    mapping.fields[field] = { source: header };
+    taken.add(header);
+  };
+
+  // 1. by header name
+  for (const h of headers) {
+    if (!h || taken.has(h)) continue;
+    const key = normalizeKey(h);
+    const byName = CLASSIFICATION_COLUMNS.find((f) => CLASS_HEADER_ALIASES[f].includes(key));
+    if (!byName) continue;
+    const field = classColumnFamily(distinctValues(h)) ?? byName;
+    if (!mapping.fields[field]?.source) claim(field, h);
+  }
+
+  // 2. by values
+  const hasSexColumn = !!mapping.fields.sex?.source;
+  for (const h of headers) {
+    if (!h || taken.has(h)) continue;
+    const filled = sample.filter((r) => readCell(r, h)).length;
+    if (filled < 2 || filled * 2 < sample.length) continue;
+    const field = classColumnFamily(distinctValues(h));
+    if (!field || mapping.fields[field]?.source) continue;
+    if (field === "genderClassification" && !hasSexColumn) continue; // the ambiguous case above
+    claim(field, h);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -415,7 +595,7 @@ export function mappingWarnings(mapping: ImportMapping, records: Record<string, 
 export function suggestMapping(
   headers: readonly string[],
   records: Record<string, unknown>[],
-  opts: { now?: Date } = {},
+  opts: CheckOptions = {},
 ): MappingSuggestion {
   const mapping = defaultMapping(); // start from the blank default and fill it in
   let dateHint: MappingSuggestion["dateHint"]; // (an indexed-access type: "the type of the dateHint field above")
@@ -436,6 +616,10 @@ export function suggestMapping(
 
   // Take only the first 200 rows as a sample (`.slice(0, 200)` = `[:200]`).
   const sample = records.slice(0, SAMPLE_ROWS);
+
+  // 1b. Class columns (Class, Age Group, Sex Class ...), by header name and then by what the cells hold.
+  suggestClassColumns(mapping, headers, sample, taken);
+
   // valuesOf("sex") -> the non-empty cell values of the (mapped) sex column in the sample.
   const valuesOf = (field: ImportColumn): string[] => {
     const src = mapping.fields[field]?.source;
@@ -454,12 +638,11 @@ export function suggestMapping(
   // 3. Castrated vocabulary, for rows where it matters (not sows).
   const toSex = sexResolver(mapping);
   const castratedSource = mapping.fields.castrated?.source;
-  const sexSource = mapping.fields.sex?.source;
   const knownCastrated: [string, boolean][] = [];
   if (castratedSource) {
     for (const rec of sample) {
       const value = readCell(rec, castratedSource);
-      if (!value || isFemale(toSex(readCell(rec, sexSource)))) continue;
+      if (!value || isFemale(effectiveSex(rec, mapping, toSex))) continue;
       const meaning = CASTRATED_VOCAB.get(normalizeKey(value));
       if (meaning !== undefined && !knownCastrated.some(([k]) => k === value)) knownCastrated.push([value, meaning]);
     }
@@ -523,5 +706,5 @@ export function suggestMapping(
 
   // Finally: run the report-card functions on our own suggestion, so the caller knows what (if anything)
   // a person still has to look at.   `[...a, ...b]` = `a + b` for lists.
-  return { mapping, unresolved: [...checkMapping(mapping, records, headers), ...mappingWarnings(mapping, records)], dateHint, numberHint };
+  return { mapping, unresolved: [...checkMapping(mapping, records, headers), ...mappingWarnings(mapping, records, opts)], dateHint, numberHint };
 }
