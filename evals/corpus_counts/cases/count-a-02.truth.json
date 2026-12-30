@@ -1,0 +1,125 @@
+{
+ "id": "count-a-02",
+ "tier": "A",
+ "route": "herd_counts",
+ "layout_name": "weekly_report",
+ "tags": [
+  "tier:A",
+  "date:dd/MM/yy",
+  "enc:utf-8-sig",
+  "delim:','"
+ ],
+ "encoding": "utf-8-sig",
+ "delimiter": ",",
+ "farm_name": "Tamale Savannah Piggery",
+ "date": {
+  "text": "PERIOD: 16/03/26 - 22/03/26",
+  "format": "dd/MM/yy",
+  "as_of": "2026-03-22",
+  "period": [
+   "2026-03-16",
+   "2026-03-22"
+  ],
+  "order": "day",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "boar": 4,
+  "sow": 28,
+  "piglet": 55,
+  "weaner": 97,
+  "grower": 66,
+  "finisher": 58
+ },
+ "measures": {
+  "opening": {
+   "boar": 3,
+   "sow": 28,
+   "piglet": 55,
+   "weaner": 99,
+   "grower": 66,
+   "finisher": 58
+  },
+  "transfer_plus": {
+   "boar": 3,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "transfer_minus": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "deaths": {
+   "boar": 2,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 2,
+   "grower": 0,
+   "finisher": 0
+  },
+  "sales": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "closing": {
+   "boar": 4,
+   "sow": 28,
+   "piglet": 55,
+   "weaner": 97,
+   "grower": 66,
+   "finisher": 58
+  }
+ },
+ "reported_totals": {
+  "opening": 309,
+  "transfer_plus": 3,
+  "transfer_minus": 0,
+  "deaths": 4,
+  "sales": 0,
+  "closing": 308
+ },
+ "labels": {
+  "Boars": "boar",
+  "Sows": "sow",
+  "Piglets": "piglet",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Finishers": "finisher",
+  "Totals": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Boars": "boar",
+   "Sows": "sow",
+   "Piglets": "piglet",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Finishers": "finisher",
+   "Totals": "total"
+  },
+  "date_text": "PERIOD: 16/03/26 - 22/03/26",
+  "farm_name": "Tamale Savannah Piggery",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "sales_col": 5,
+  "closing_col": 6
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}

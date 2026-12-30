@@ -1,0 +1,120 @@
+{
+ "id": "count-b-02",
+ "tier": "B",
+ "route": "herd_counts",
+ "layout_name": "rows_variant",
+ "tags": [
+  "tier:B",
+  "date:d MMM yyyy",
+  "enc:cp1252",
+  "delim:','",
+  "zero:0",
+  "inject:closing"
+ ],
+ "encoding": "cp1252",
+ "delimiter": ",",
+ "farm_name": "Tema Fresh Pork Ltd",
+ "date": {
+  "text": "As at: 12 Oct 2025",
+  "format": "d MMM yyyy",
+  "as_of": "2025-10-12",
+  "period": null,
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "sow": 27,
+  "gilt": 1,
+  "piglet": 79,
+  "weaner": 91,
+  "grower": 77,
+  "finisher": 83
+ },
+ "measures": {
+  "opening": {
+   "sow": 29,
+   "gilt": 2,
+   "piglet": 87,
+   "weaner": 90,
+   "grower": 98,
+   "finisher": 82
+  },
+  "transfer_plus": {
+   "sow": 0,
+   "gilt": 0,
+   "piglet": 0,
+   "weaner": 2,
+   "grower": 0,
+   "finisher": 1
+  },
+  "transfer_minus": {
+   "sow": 0,
+   "gilt": 1,
+   "piglet": 8,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "deaths": {
+   "sow": 2,
+   "gilt": 0,
+   "piglet": 0,
+   "weaner": 2,
+   "grower": 1,
+   "finisher": 0
+  },
+  "sales": {
+   "sow": 0,
+   "gilt": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 20,
+   "finisher": 0
+  },
+  "closing": {
+   "sow": 27,
+   "gilt": 1,
+   "piglet": 79,
+   "weaner": 91,
+   "grower": 77,
+   "finisher": 83
+  }
+ },
+ "reported_totals": {},
+ "labels": {
+  "Sow (breeding)": "sow",
+  "Gilts": "gilt",
+  "Piglet": "piglet",
+  "Weaners": "weaner",
+  "Grower pigs": "grower",
+  "Fatteners": "finisher"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Sow (breeding)": "sow",
+   "Gilts": "gilt",
+   "Piglet": "piglet",
+   "Weaners": "weaner",
+   "Grower pigs": "grower",
+   "Fatteners": "finisher"
+  },
+  "date_text": "As at: 12 Oct 2025",
+  "farm_name": "Tema Fresh Pork Ltd",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "sales_col": 5,
+  "closing_col": 6
+ },
+ "issues": [
+  [
+   "closing_mismatch",
+   "weaner"
+  ]
+ ],
+ "injected": true,
+ "split": "dev"
+}

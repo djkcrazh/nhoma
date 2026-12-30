@@ -1,0 +1,12 @@
+{
+ "id": "neg-02",
+ "tier": "negative",
+ "route": "unsure",
+ "note": "sales ledger by class (Date, Buyer, Class, Qty, Price): class words and numbers, but pigs SOLD, repeated classes. Why unsure: the look-alike a rule that only counts class words falls for.",
+ "tags": [
+  "hard_negative"
+ ],
+ "encoding": "utf-8-sig",
+ "delimiter": ",",
+ "split": "dev"
+}

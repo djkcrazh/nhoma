@@ -1,0 +1,12 @@
+{
+ "id": "neg-10",
+ "tier": "negative",
+ "route": "unsure",
+ "note": "pen inventory: one row per pen with Sows/Piglets/Weaners columns. Why unsure: a per-pen count: totals by pen need a person to decide how to use it.",
+ "tags": [
+  "hard_negative"
+ ],
+ "encoding": "cp1252",
+ "delimiter": ",",
+ "split": "dev"
+}

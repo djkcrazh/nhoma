@@ -1,0 +1,12 @@
+{
+ "id": "neg-03",
+ "tier": "negative",
+ "route": "unsure",
+ "note": "unrecognisable headers (codes and numbers). Why unsure: no way to tell what it is.",
+ "tags": [
+  "hard_negative"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "split": "test"
+}

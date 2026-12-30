@@ -1,0 +1,12 @@
+{
+ "id": "neg-01",
+ "tier": "negative",
+ "route": "unsure",
+ "note": "feed purchases (Date, Supplier, Item, Bags, Cost). Why unsure: has numbers but no pigs at all.",
+ "tags": [
+  "hard_negative"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "split": "dev"
+}

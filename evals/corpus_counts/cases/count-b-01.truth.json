@@ -1,0 +1,89 @@
+{
+ "id": "count-b-01",
+ "tier": "B",
+ "route": "herd_counts",
+ "layout_name": "rows_variant",
+ "tags": [
+  "tier:B",
+  "date:dd/MM/yyyy",
+  "enc:cp1252",
+  "delim:','",
+  "zero:blank"
+ ],
+ "encoding": "cp1252",
+ "delimiter": ",",
+ "farm_name": "Cape Coast Pork Farm",
+ "date": {
+  "text": "STOCK AS AT 07/12/2025",
+  "format": "dd/MM/yyyy",
+  "as_of": "2025-12-07",
+  "period": null,
+  "order": "day",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "sow": 40,
+  "weaner": 124,
+  "grower": 39,
+  "finisher": 0
+ },
+ "measures": {
+  "opening": {
+   "sow": 36,
+   "weaner": 124,
+   "grower": 35,
+   "finisher": 0
+  },
+  "transfer_plus": {
+   "sow": 4,
+   "weaner": 0,
+   "grower": 4,
+   "finisher": 0
+  },
+  "sales": {
+   "sow": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "closing": {
+   "sow": 40,
+   "weaner": 124,
+   "grower": 39,
+   "finisher": 0
+  }
+ },
+ "reported_totals": {
+  "opening": 195,
+  "transfer_plus": 8,
+  "sales": 0,
+  "closing": 203
+ },
+ "labels": {
+  "Sows (in-pig)": "sow",
+  "Weaner pigs": "weaner",
+  "Growing pigs": "grower",
+  "Baconers": "finisher",
+  "TOTAL PIGS ON FARM": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Sows (in-pig)": "sow",
+   "Weaner pigs": "weaner",
+   "Growing pigs": "grower",
+   "Baconers": "finisher",
+   "TOTAL PIGS ON FARM": "total"
+  },
+  "date_text": "STOCK AS AT 07/12/2025",
+  "farm_name": "Cape Coast Pork Farm",
+  "opening_col": 1,
+  "plus_col": 2,
+  "sales_col": 3,
+  "closing_col": 4
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}

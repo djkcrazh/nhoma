@@ -1,0 +1,12 @@
+{
+ "id": "neg-06",
+ "tier": "negative",
+ "route": "unsure",
+ "note": "vaccination schedule (Date, Vaccine, Dose, Pen). Why unsure: unrelated to pig numbers.",
+ "tags": [
+  "hard_negative"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "split": "dev"
+}

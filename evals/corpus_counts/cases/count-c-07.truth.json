@@ -1,0 +1,62 @@
+{
+ "id": "count-c-07",
+ "tier": "C",
+ "route": "herd_counts",
+ "layout_name": "wide",
+ "tags": [
+  "tier:C",
+  "wide",
+  "nodate",
+  "enc:utf-8",
+  "delim:','",
+  "rows:1"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "farm_name": "Dodowa Pig Farm",
+ "date": {
+  "text": null,
+  "format": null,
+  "as_of": null,
+  "period": null,
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "boar": 5,
+  "sow": 10,
+  "gilt": 3,
+  "grower": 94
+ },
+ "measures": {
+  "closing": {
+   "boar": 5,
+   "sow": 10,
+   "gilt": 3,
+   "grower": 94
+  }
+ },
+ "reported_totals": {},
+ "labels": {
+  "Boars": "boar",
+  "Sows": "sow",
+  "Maiden gilts": "gilt",
+  "Growers": "grower"
+ },
+ "layout": {
+  "orientation": "columns",
+  "header_row": 2,
+  "date_col": null,
+  "labels": {
+   "Boars": "boar",
+   "Sows": "sow",
+   "Maiden gilts": "gilt",
+   "Growers": "grower"
+  },
+  "date_text": null,
+  "farm_name": "Dodowa Pig Farm"
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}

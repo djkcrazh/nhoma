@@ -1,0 +1,77 @@
+{
+ "id": "look-06",
+ "tier": "lookalike",
+ "route": "herd_counts",
+ "layout_name": "lookalike",
+ "tags": [
+  "tier:lookalike",
+  "thousands_separator",
+  "dash_zero",
+  "notes_with_numbers"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "farm_name": "Techiman Valley Farm",
+ "date": {
+  "text": "Date: 2026-05-31",
+  "format": "iso",
+  "as_of": "2026-05-31",
+  "period": null,
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "boar": 14,
+  "sow": 620,
+  "gilt": 85,
+  "piglet": 1480,
+  "weaner": 1260,
+  "grower": 1190,
+  "finisher": 1730,
+  "barrow": 0
+ },
+ "measures": {
+  "closing": {
+   "boar": 14,
+   "sow": 620,
+   "gilt": 85,
+   "piglet": 1480,
+   "weaner": 1260,
+   "grower": 1190,
+   "finisher": 1730,
+   "barrow": 0
+  }
+ },
+ "reported_totals": {},
+ "labels": {
+  "Boars": "boar",
+  "Sows": "sow",
+  "Gilts": "gilt",
+  "Piglets": "piglet",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Finishers": "finisher",
+  "Barrows": "barrow"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "closing_col": 1,
+  "labels": {
+   "Boars": "boar",
+   "Sows": "sow",
+   "Gilts": "gilt",
+   "Piglets": "piglet",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Finishers": "finisher",
+   "Barrows": "barrow"
+  },
+  "date_text": "Date: 2026-05-31",
+  "farm_name": "Techiman Valley Farm"
+ },
+ "issues": [],
+ "injected": false,
+ "note": "herd counts in an unusual setting: thousands_separator, dash_zero, notes_with_numbers",
+ "split": "dev"
+}

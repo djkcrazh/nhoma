@@ -1,0 +1,12 @@
+{
+ "id": "look-02",
+ "tier": "lookalike",
+ "route": "pig_records",
+ "note": "per-pig file with only 4 rows",
+ "tags": [
+  "tiny"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "split": "dev"
+}

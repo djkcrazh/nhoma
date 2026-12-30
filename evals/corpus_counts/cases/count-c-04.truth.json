@@ -1,0 +1,62 @@
+{
+ "id": "count-c-04",
+ "tier": "C",
+ "route": "herd_counts",
+ "layout_name": "wide",
+ "tags": [
+  "tier:C",
+  "wide",
+  "date:dd/MM/yyyy",
+  "enc:cp1252",
+  "delim:','",
+  "rows:4"
+ ],
+ "encoding": "cp1252",
+ "delimiter": ",",
+ "farm_name": "Ho Volta Piggery",
+ "date": {
+  "text": "23/11/2025",
+  "format": "dd/MM/yyyy",
+  "as_of": "2025-11-23",
+  "period": null,
+  "order": "day",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "sow": 43,
+  "barrow": 16,
+  "weaner": 97,
+  "finisher": 59
+ },
+ "measures": {
+  "closing": {
+   "sow": 43,
+   "barrow": 16,
+   "weaner": 97,
+   "finisher": 59
+  }
+ },
+ "reported_totals": {},
+ "labels": {
+  "Sows": "sow",
+  "Barrows": "barrow",
+  "Weaners": "weaner",
+  "Finishers": "finisher"
+ },
+ "layout": {
+  "orientation": "columns",
+  "header_row": 2,
+  "date_col": 0,
+  "labels": {
+   "Sows": "sow",
+   "Barrows": "barrow",
+   "Weaners": "weaner",
+   "Finishers": "finisher"
+  },
+  "date_text": null,
+  "farm_name": "Ho Volta Piggery"
+ },
+ "issues": [],
+ "injected": false,
+ "split": "test"
+}

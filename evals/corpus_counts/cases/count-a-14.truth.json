@@ -1,0 +1,125 @@
+{
+ "id": "count-a-14",
+ "tier": "A",
+ "route": "herd_counts",
+ "layout_name": "weekly_report",
+ "tags": [
+  "tier:A",
+  "date:dd/MM/yy",
+  "enc:utf-8",
+  "delim:','"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "farm_name": "Cape Coast Pork Farm",
+ "date": {
+  "text": "PERIOD: 22/06/26 - 28/06/26",
+  "format": "dd/MM/yy",
+  "as_of": "2026-06-28",
+  "period": [
+   "2026-06-22",
+   "2026-06-28"
+  ],
+  "order": "day",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "boar": 1,
+  "sow": 41,
+  "piglet": 76,
+  "weaner": 52,
+  "grower": 87,
+  "finisher": 0
+ },
+ "measures": {
+  "opening": {
+   "boar": 1,
+   "sow": 37,
+   "piglet": 74,
+   "weaner": 52,
+   "grower": 88,
+   "finisher": 0
+  },
+  "transfer_plus": {
+   "boar": 0,
+   "sow": 4,
+   "piglet": 2,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "transfer_minus": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "deaths": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 1,
+   "finisher": 0
+  },
+  "sales": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "closing": {
+   "boar": 1,
+   "sow": 41,
+   "piglet": 76,
+   "weaner": 52,
+   "grower": 87,
+   "finisher": 0
+  }
+ },
+ "reported_totals": {
+  "opening": 252,
+  "transfer_plus": 6,
+  "transfer_minus": 0,
+  "deaths": 1,
+  "sales": 0,
+  "closing": 257
+ },
+ "labels": {
+  "Boars": "boar",
+  "Sows": "sow",
+  "Piglets": "piglet",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Finishers": "finisher",
+  "Totals": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Boars": "boar",
+   "Sows": "sow",
+   "Piglets": "piglet",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Finishers": "finisher",
+   "Totals": "total"
+  },
+  "date_text": "PERIOD: 22/06/26 - 28/06/26",
+  "farm_name": "Cape Coast Pork Farm",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "sales_col": 5,
+  "closing_col": 6
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}

@@ -1,0 +1,97 @@
+{
+ "id": "count-b-05",
+ "tier": "B",
+ "route": "herd_counts",
+ "layout_name": "rows_variant",
+ "tags": [
+  "tier:B",
+  "date:dd/MM/yyyy",
+  "enc:utf-8",
+  "delim:','",
+  "zero:dash"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "farm_name": "Kumasi Greens Farm Ltd",
+ "date": {
+  "text": "Date: 05/04/2026",
+  "format": "dd/MM/yyyy",
+  "as_of": "2026-04-05",
+  "period": null,
+  "order": "day",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "boar": 3,
+  "sow": 10,
+  "gilt": 7,
+  "weaner": 151
+ },
+ "measures": {
+  "opening": {
+   "boar": 6,
+   "sow": 12,
+   "gilt": 8,
+   "weaner": 151
+  },
+  "transfer_plus": {
+   "boar": 0,
+   "sow": 0,
+   "gilt": 0,
+   "weaner": 0
+  },
+  "transfer_minus": {
+   "boar": 0,
+   "sow": 0,
+   "gilt": 1,
+   "weaner": 0
+  },
+  "deaths": {
+   "boar": 3,
+   "sow": 2,
+   "gilt": 0,
+   "weaner": 0
+  },
+  "closing": {
+   "boar": 3,
+   "sow": 10,
+   "gilt": 7,
+   "weaner": 151
+  }
+ },
+ "reported_totals": {
+  "opening": 177,
+  "transfer_plus": 0,
+  "transfer_minus": 1,
+  "deaths": 5,
+  "closing": 171
+ },
+ "labels": {
+  "Boars": "boar",
+  "Sows (in-pig)": "sow",
+  "Maiden gilts": "gilt",
+  "Weaners (post-weaning)": "weaner",
+  "TOTAL": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Boars": "boar",
+   "Sows (in-pig)": "sow",
+   "Maiden gilts": "gilt",
+   "Weaners (post-weaning)": "weaner",
+   "TOTAL": "total"
+  },
+  "date_text": "Date: 05/04/2026",
+  "farm_name": "Kumasi Greens Farm Ltd",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "closing_col": 5
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}

@@ -1,0 +1,67 @@
+{
+ "id": "look-05",
+ "tier": "lookalike",
+ "route": "herd_counts",
+ "layout_name": "lookalike",
+ "tags": [
+  "tier:lookalike",
+  "offset_table"
+ ],
+ "encoding": "utf-8-sig",
+ "delimiter": ",",
+ "farm_name": "Dodowa Pig Farm",
+ "date": {
+  "text": "Date: 31/05/2026",
+  "format": "dd/MM/yyyy",
+  "as_of": "2026-05-31",
+  "period": null,
+  "order": "day",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "sow": 33,
+  "piglet": 46,
+  "weaner": 101,
+  "grower": 79,
+  "finisher": 97
+ },
+ "measures": {
+  "closing": {
+   "sow": 33,
+   "piglet": 46,
+   "weaner": 101,
+   "grower": 79,
+   "finisher": 97
+  }
+ },
+ "reported_totals": {
+  "closing": 356
+ },
+ "labels": {
+  "Sows": "sow",
+  "Piglets": "piglet",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Finishers": "finisher",
+  "Total": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 1,
+  "closing_col": 2,
+  "labels": {
+   "Sows": "sow",
+   "Piglets": "piglet",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Finishers": "finisher",
+   "Total": "total"
+  },
+  "date_text": "Date: 31/05/2026",
+  "farm_name": "Dodowa Pig Farm"
+ },
+ "issues": [],
+ "injected": false,
+ "note": "herd counts in an unusual setting: offset_table",
+ "split": "dev"
+}

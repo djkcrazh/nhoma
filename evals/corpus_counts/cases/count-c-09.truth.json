@@ -1,0 +1,61 @@
+{
+ "id": "count-c-09",
+ "tier": "C",
+ "route": "herd_counts",
+ "layout_name": "tidy",
+ "tags": [
+  "tier:C",
+  "tidy",
+  "date:dd/MM/yyyy",
+  "enc:cp1252",
+  "delim:','"
+ ],
+ "encoding": "cp1252",
+ "delimiter": ",",
+ "farm_name": "Koforidua Hilltop Farm",
+ "date": {
+  "text": "Stock count on 16/11/2025",
+  "format": "dd/MM/yyyy",
+  "as_of": "2025-11-16",
+  "period": null,
+  "order": "day",
+  "needs_confirmation": true
+ },
+ "closing": {
+  "barrow": 2,
+  "piglet": 41,
+  "weaner": 146,
+  "grower": 99
+ },
+ "measures": {
+  "closing": {
+   "barrow": 2,
+   "piglet": 41,
+   "weaner": 146,
+   "grower": 99
+  }
+ },
+ "reported_totals": {},
+ "labels": {
+  "Barrows": "barrow",
+  "Sucklers": "piglet",
+  "Weaner pigs": "weaner",
+  "Growers": "grower"
+ },
+ "layout": {
+  "orientation": "tidy",
+  "label_col": 0,
+  "closing_col": 1,
+  "labels": {
+   "Barrows": "barrow",
+   "Sucklers": "piglet",
+   "Weaner pigs": "weaner",
+   "Growers": "grower"
+  },
+  "date_text": "Stock count on 16/11/2025",
+  "farm_name": "Koforidua Hilltop Farm"
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}

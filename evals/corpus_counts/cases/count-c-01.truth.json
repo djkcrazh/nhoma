@@ -1,0 +1,62 @@
+{
+ "id": "count-c-01",
+ "tier": "C",
+ "route": "herd_counts",
+ "layout_name": "wide",
+ "tags": [
+  "tier:C",
+  "wide",
+  "nodate",
+  "enc:utf-8-sig",
+  "delim:','",
+  "rows:1"
+ ],
+ "encoding": "utf-8-sig",
+ "delimiter": ",",
+ "farm_name": "Kumasi Greens Farm Ltd",
+ "date": {
+  "text": null,
+  "format": null,
+  "as_of": null,
+  "period": null,
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "sow": 15,
+  "weaner": 37,
+  "grower": 16,
+  "finisher": 0
+ },
+ "measures": {
+  "closing": {
+   "sow": 15,
+   "weaner": 37,
+   "grower": 16,
+   "finisher": 0
+  }
+ },
+ "reported_totals": {},
+ "labels": {
+  "Sows": "sow",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Finishers": "finisher"
+ },
+ "layout": {
+  "orientation": "columns",
+  "header_row": 0,
+  "date_col": null,
+  "labels": {
+   "Sows": "sow",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Finishers": "finisher"
+  },
+  "date_text": null,
+  "farm_name": "Kumasi Greens Farm Ltd"
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}

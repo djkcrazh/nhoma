@@ -1,0 +1,122 @@
+{
+ "id": "count-a-15",
+ "tier": "A",
+ "route": "herd_counts",
+ "layout_name": "weekly_report",
+ "tags": [
+  "tier:A",
+  "nodate",
+  "enc:utf-8",
+  "delim:','"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "farm_name": "Adom Nyame Farm",
+ "date": {
+  "text": null,
+  "format": null,
+  "as_of": null,
+  "period": null,
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "boar": 0,
+  "sow": 25,
+  "piglet": 41,
+  "weaner": 141,
+  "grower": 80,
+  "finisher": 79
+ },
+ "measures": {
+  "opening": {
+   "boar": 1,
+   "sow": 29,
+   "piglet": 42,
+   "weaner": 138,
+   "grower": 79,
+   "finisher": 88
+  },
+  "transfer_plus": {
+   "boar": 0,
+   "sow": 2,
+   "piglet": 0,
+   "weaner": 3,
+   "grower": 3,
+   "finisher": 0
+  },
+  "transfer_minus": {
+   "boar": 0,
+   "sow": 6,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 9
+  },
+  "deaths": {
+   "boar": 1,
+   "sow": 0,
+   "piglet": 0,
+   "weaner": 0,
+   "grower": 2,
+   "finisher": 0
+  },
+  "sales": {
+   "boar": 0,
+   "sow": 0,
+   "piglet": 1,
+   "weaner": 0,
+   "grower": 0,
+   "finisher": 0
+  },
+  "closing": {
+   "boar": 0,
+   "sow": 25,
+   "piglet": 41,
+   "weaner": 141,
+   "grower": 80,
+   "finisher": 79
+  }
+ },
+ "reported_totals": {
+  "opening": 377,
+  "transfer_plus": 8,
+  "transfer_minus": 15,
+  "deaths": 3,
+  "sales": 1,
+  "closing": 366
+ },
+ "labels": {
+  "Boars": "boar",
+  "Sows": "sow",
+  "Piglets": "piglet",
+  "Weaners": "weaner",
+  "Growers": "grower",
+  "Finishers": "finisher",
+  "Totals": "total"
+ },
+ "layout": {
+  "orientation": "rows",
+  "label_col": 0,
+  "labels": {
+   "Boars": "boar",
+   "Sows": "sow",
+   "Piglets": "piglet",
+   "Weaners": "weaner",
+   "Growers": "grower",
+   "Finishers": "finisher",
+   "Totals": "total"
+  },
+  "date_text": null,
+  "farm_name": "Adom Nyame Farm",
+  "opening_col": 1,
+  "plus_col": 2,
+  "minus_col": 3,
+  "deaths_col": 4,
+  "sales_col": 5,
+  "closing_col": 6
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}

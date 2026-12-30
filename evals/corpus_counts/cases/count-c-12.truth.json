@@ -1,0 +1,62 @@
+{
+ "id": "count-c-12",
+ "tier": "C",
+ "route": "herd_counts",
+ "layout_name": "long",
+ "tags": [
+  "tier:C",
+  "long",
+  "date:d MMM yyyy",
+  "enc:utf-8-sig",
+  "delim:';'"
+ ],
+ "encoding": "utf-8-sig",
+ "delimiter": ";",
+ "farm_name": null,
+ "date": {
+  "text": "26 April 2026",
+  "format": "d MMM yyyy",
+  "as_of": "2026-04-26",
+  "period": null,
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "gilt": 0,
+  "piglet": 64,
+  "weaner": 70,
+  "finisher": 70
+ },
+ "measures": {
+  "closing": {
+   "gilt": 0,
+   "piglet": 64,
+   "weaner": 70,
+   "finisher": 70
+  }
+ },
+ "reported_totals": {},
+ "labels": {
+  "Gilt": "gilt",
+  "Suckling piglets": "piglet",
+  "Weaners": "weaner",
+  "Finishers": "finisher"
+ },
+ "layout": {
+  "orientation": "tidy",
+  "label_col": 1,
+  "closing_col": 2,
+  "date_col": 0,
+  "labels": {
+   "Gilt": "gilt",
+   "Suckling piglets": "piglet",
+   "Weaners": "weaner",
+   "Finishers": "finisher"
+  },
+  "date_text": null,
+  "farm_name": null
+ },
+ "issues": [],
+ "injected": false,
+ "split": "test"
+}

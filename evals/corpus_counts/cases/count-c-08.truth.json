@@ -1,0 +1,70 @@
+{
+ "id": "count-c-08",
+ "tier": "C",
+ "route": "herd_counts",
+ "layout_name": "wide",
+ "tags": [
+  "tier:C",
+  "wide",
+  "date:iso",
+  "enc:utf-8",
+  "delim:','",
+  "rows:1"
+ ],
+ "encoding": "utf-8",
+ "delimiter": ",",
+ "farm_name": "Cape Coast Pork Farm",
+ "date": {
+  "text": "As at 2025-09-28",
+  "format": "iso",
+  "as_of": "2025-09-28",
+  "period": null,
+  "order": null,
+  "needs_confirmation": false
+ },
+ "closing": {
+  "boar": 3,
+  "gilt": 6,
+  "barrow": 8,
+  "grower": 28,
+  "finisher": 62
+ },
+ "measures": {
+  "closing": {
+   "boar": 3,
+   "gilt": 6,
+   "barrow": 8,
+   "grower": 28,
+   "finisher": 62
+  }
+ },
+ "reported_totals": {
+  "closing": 107
+ },
+ "labels": {
+  "Boars": "boar",
+  "Gilts": "gilt",
+  "Barrows": "barrow",
+  "Growers": "grower",
+  "Finishers": "finisher",
+  "Total": "total"
+ },
+ "layout": {
+  "orientation": "columns",
+  "header_row": 3,
+  "date_col": null,
+  "labels": {
+   "Boars": "boar",
+   "Gilts": "gilt",
+   "Barrows": "barrow",
+   "Growers": "grower",
+   "Finishers": "finisher",
+   "Total": "total"
+  },
+  "date_text": "As at 2025-09-28",
+  "farm_name": "Cape Coast Pork Farm"
+ },
+ "issues": [],
+ "injected": false,
+ "split": "dev"
+}
