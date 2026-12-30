@@ -26,11 +26,11 @@ from dataclasses import dataclass, field
 from .counts_classes import CLASSES, LABEL_VALUES, TOTAL, class_of_label
 from .counts_dates import find_dates
 from .counts_extract import Grid, MAX_CELL_CHARS, MAX_PROFILE_LINES, extract, parse_count, profile_lines
-from .counts_rules import HYBRID_CONFIDENCE, is_date_cell, route_rules
+from .counts_rules import HYBRID_CONFIDENCE, ROLE_KEY, _numeric_cols, _roles, is_date_cell, route_rules
 from .qwen import OllamaClient
 
 ROUTES = ("pig_records", "herd_counts", "unsure")
-MIN_CLASSES_TO_TRUST_MODEL = 2
+MIN_CLASSES_TO_TRUST_MODEL = 3
 
 
 @dataclass
@@ -140,6 +140,13 @@ def normalise_layout(grid: Grid, layout: dict | None, repairs: list[str] | None 
     pos = [(r, c) for r, row in enumerate(grid.rows) for c, v in enumerate(row) if v.strip() and norm(v) in wanted]
     out = dict(layout)
     out["labels"] = dict(layout["labels"])
+    dc = out.get("date_col")
+    if dc is not None:                                                    # a date column must hold dates on the rows that name a class
+        label_rows = sorted({r for r, _ in pos})
+        cells = [grid.cell(r, dc) for r in label_rows] if out.get("orientation") != "columns" else [grid.cell(r, dc) for r in range(len(grid.rows)) if grid.cell(r, dc)]
+        if not cells or sum(is_date_cell(c) for c in cells) < 0.5 * len(cells):
+            out["date_col"] = None
+            repairs.append("date_col held no dates: dropped")
     if len(pos) >= 2:
         cols, rows = Counter(c for _, c in pos), Counter(r for r, _ in pos)
         (bc, nc), (br, nr) = cols.most_common(1)[0], rows.most_common(1)[0]
@@ -159,6 +166,22 @@ def normalise_layout(grid: Grid, layout: dict | None, repairs: list[str] | None 
             if t and t not in out["labels"] and class_of_label(t) == TOTAL:
                 out["labels"][t] = TOTAL
                 repairs.append("totals label added")
+        label_rows_ = sorted(r for r in range(len(grid.rows)) if grid.cell(r, lab) and out["labels"].get(grid.cell(r, lab)) in CLASSES + (TOTAL,))
+        if label_rows_:
+            first_ = label_rows_[0]
+            header_rows_ = [r for r in grid.nonblank_rows() if first_ - 3 <= r < first_]
+            skip_ = {lab} | ({out["date_col"]} if out.get("date_col") is not None else set())
+            from_header = {ROLE_KEY[role]: c for c, role in _roles(grid, header_rows_, lab, _numeric_cols(grid, label_rows_, skip_)).items()}
+            for key in ("closing_col", "opening_col", "plus_col", "minus_col", "deaths_col", "sales_col"):
+                if from_header.get(key) is not None and out.get(key) != from_header[key]:
+                    out[key] = from_header[key]
+                    repairs.append("a measure column set from its header words")
+            # a model role on a column whose header names ANOTHER role is wrong
+            taken = set(from_header.values())
+            for key in ("closing_col", "opening_col", "plus_col", "minus_col", "deaths_col", "sales_col"):
+                if key not in from_header and out.get(key) in taken:
+                    out[key] = None
+                    repairs.append("a measure column that the header names otherwise: dropped")
         for key in ("closing_col", "opening_col", "plus_col", "minus_col", "deaths_col", "sales_col"):
             if out.get(key) is not None and out[key] in (lab, out.get("date_col")):
                 out[key] = None
