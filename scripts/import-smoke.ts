@@ -178,6 +178,28 @@ async function main() {
   assert.match(audit.summary, /dates read as dd\/MM\/yyyy/);
   ok("confirmed import: Truie->FEMALE, day-first dates, decimal commas, oui->castrated, mother link, audit says which order");
 
+  // ========== SECTION 2b: a file with only a CLASS column (what the farm calls each pig) ==========
+  console.log("a file whose only sex information is a class column");
+  // No Sex column: "Sow", "Boars", "Barrow" say the sex, and boar/barrow say whether the pig is castrated.
+  // The age class column is only a claim about the birth date; it must never reach the database.
+  const clsRecords = [
+    { Tag: "CL-S1", Breed: "Landrace", Class: "Sow", "Age Class": "Finisher", Born: "2024-01-10" },
+    { Tag: "CL-B1", Breed: "Duroc", Class: "Boars", "Age Class": "Finisher", Born: "2024-02-10" },
+    { Tag: "CL-H1", Breed: "Duroc", Class: "Stag", "Age Class": "Piglet", Born: "2024-03-10" },
+  ];
+  const clsMapping = suggestMapping(["Tag", "Breed", "Class", "Age Class", "Born"], clsRecords).mapping;
+  assert.equal(clsMapping.fields.classification?.source, "Class"); // "Stag" is not a built-in word, so the header decides: a general class column
+  assert.equal(clsMapping.fields.ageClassification?.source, "Age Class");
+  // "Stag" is a farm word nobody has translated yet: that row is refused, the others are fine.
+  assert.equal((await run(clsRecords, clsMapping, true)).valid, 2);
+  const withFarmWord = { ...clsMapping, transforms: { ...clsMapping.transforms, classValues: { Stag: "barrow" as const } } };
+  assert.equal((await run(clsRecords, withFarmWord, true)).valid, 3);
+  assert.equal((await run(clsRecords, withFarmWord, false)).imported, 3);
+  const clsPig = (tagId: string) => db.pig.findFirstOrThrow({ where: { farmId: farm.id, tagId } });
+  assert.deepEqual([(await clsPig("CL-S1")).sex, (await clsPig("CL-B1")).sex, (await clsPig("CL-H1")).sex], ["FEMALE", "MALE", "MALE"]);
+  assert.deepEqual([(await clsPig("CL-S1")).castrated, (await clsPig("CL-B1")).castrated, (await clsPig("CL-H1")).castrated], [null, false, true]);
+  ok("a class column fills in sex and castrated; a farm word is translated through classValues; no class is stored");
+
   // ========== SECTION 3: the same text, two meanings ==========
   console.log("day vs month really matters");
   // Same cell "03/04/2024" imported twice with two different (confirmed) date orders.
