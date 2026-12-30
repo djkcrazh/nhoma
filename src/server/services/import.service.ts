@@ -70,6 +70,12 @@ export interface ImportOptions {
    * `warnings`.
    */
   afterCommit?: () => Promise<void>;
+  /**
+   * Runs after the rows are validated and the write is planned, just before the transaction starts.
+   * It exists so a check can change the farm between validation and commit, the way a second person
+   * could. Not for production callers.
+   */
+  beforeWrite?: () => Promise<void>;
   /** "Now", for tests. */
   now?: Date;
 }
@@ -165,6 +171,7 @@ export async function importPigs(
     existingNames,
     breeds: { known, canCreate: canCreateBreeds },
     now,
+    dateFormat: mapping.transforms.dateFormat,
   });
 
   // The report shown to the user.
@@ -188,10 +195,16 @@ export async function importPigs(
   const plan = planWrite(ctx, valid.map((v) => v.data), existingByTag, settings, now);
   const imported = valid.length;
   const audit = describeImport(mapping, imported, summary.invalid);
+  if (options.beforeWrite) await options.beforeWrite();
   try {
     await db.$transaction(
       // `async (tx) => { ... }` is the body of the transaction; `tx` is the transaction's connection.
       async (tx) => {
+        // The parents on the farm were read before this transaction. Read them again, and hold them
+        // (FOR SHARE: an edit waits until we commit), so a parent that was edited, removed or deleted in
+        // the meantime cannot get a child it no longer fits.
+        await assertParentsUnchanged(tx, ctx.farmId, plan.farmParents);
+
         if (newBreeds.length > 0)
           await tx.breed.createMany({ data: newBreeds.map((name) => ({ farmId: ctx.farmId, name })), skipDuplicates: true });
 
@@ -210,22 +223,9 @@ export async function importPigs(
       { timeout: importTxTimeoutMs(valid.length), maxWait: 10_000 },
     );
   } catch (e) {
-    // Turn two known database failures into messages a farmer can understand.
-    // `e instanceof X` = `isinstance(e, X)`.
-    if (e instanceof Prisma.PrismaClientKnownRequestError) {
-      // Unique constraint: someone added one of these tags or names after the dry run.
-      if (e.code === "P2002")
-        throw new ServiceError(
-          "IMPORT_CONFLICT",
-          "A tag ID or name in this file was added to the farm while you were reviewing it. Nothing was imported — choose the file again to re-check it.",
-        );
-      // Interactive transaction expired or could not start in time.
-      if (e.code === "P2028")
-        throw new ServiceError(
-          "IMPORT_TIMEOUT",
-          "The import took too long and was rolled back. Nothing was imported — try a smaller file.",
-        );
-    }
+    // Turn the known, non-bug failures (a clash, a time-out, a deadlock) into messages a farmer can understand.
+    const friendly = importWriteFailure(e);
+    if (friendly) throw friendly;
     throw e; // anything else: re-raise unchanged
   }
   summary.imported = imported;
@@ -242,6 +242,72 @@ export async function importPigs(
     }
   }
   return summary;
+}
+
+/**
+ * The message a farmer sees when the write fails for a reason that is not a bug: a tag or name taken
+ * in the meantime, a transaction that ran out of time, or two imports that locked each other (a
+ * deadlock or serialization failure: Prisma P2034, or Postgres 40P01 / 40001 when it comes through a
+ * raw query). Null for anything else: let that propagate unchanged.
+ */
+export function importWriteFailure(e: unknown): ServiceError | null {
+  if (e instanceof ServiceError) return e;
+  const code = (e as { code?: unknown } | null)?.code;
+  const pgCode = (e as { meta?: { code?: unknown } } | null)?.meta?.code;
+  const text = e instanceof Error ? e.message : "";
+  if (code === "P2002")
+    // Unique constraint: someone added one of these tags or names after the dry run.
+    return new ServiceError(
+      "IMPORT_CONFLICT",
+      "A tag ID or name in this file was added to the farm while you were reviewing it. Nothing was imported — choose the file again to re-check it.",
+    );
+  if (
+    code === "P2034" ||
+    code === "40P01" ||
+    code === "40001" ||
+    pgCode === "40P01" ||
+    pgCode === "40001" ||
+    /deadlock detected|could not serialize access/i.test(text)
+  )
+    return new ServiceError("IMPORT_CONFLICT", "Another import is running. Wait a moment and try again.");
+  // Interactive transaction expired or could not start in time.
+  if (code === "P2028")
+    return new ServiceError(
+      "IMPORT_TIMEOUT",
+      "The import took too long and was rolled back. Nothing was imported — try a smaller file.",
+    );
+  return null;
+}
+
+/** What validation saw of a parent that already lives on the farm. */
+interface FarmParentFacts {
+  label: string;
+  sex: string;
+  /** YYYY-MM-DD */
+  dateOfBirth?: string;
+}
+
+/**
+ * Inside the write transaction: every farm pig this file names as a parent must still be what
+ * validation saw (there, not removed, same sex, same birth date). Otherwise nothing is written. One
+ * query, by id. FOR SHARE keeps an edit of those pigs waiting until this import has committed.
+ */
+async function assertParentsUnchanged(tx: Prisma.TransactionClient, farmId: string, expected: ReadonlyMap<string, FarmParentFacts>) {
+  if (expected.size === 0) return;
+  const ids = [...expected.keys()];
+  const now = await tx.$queryRaw<{ id: string; sex: string; dateOfBirth: Date; deletedAt: Date | null }[]>`
+    SELECT "id", "sex", "dateOfBirth", "deletedAt" FROM "Pig" WHERE "farmId" = ${farmId} AND "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR SHARE`;
+  const byId = new Map(now.map((p) => [p.id, p]));
+  for (const [id, was] of expected) {
+    const p = byId.get(id);
+    const changed =
+      !p || p.deletedAt !== null || p.sex !== was.sex || (was.dateOfBirth !== undefined && toDateInput(p.dateOfBirth) !== was.dateOfBirth);
+    if (changed)
+      throw new ServiceError(
+        "IMPORT_CONFLICT",
+        `The parent "${was.label}" was changed or removed while you were reviewing the file. Nothing was imported — choose the file again to re-check it.`,
+      );
+  }
 }
 
 /** The audit line: includes which date order and number convention were read, so an auditor can tell how ambiguous values were interpreted. */
@@ -271,7 +337,17 @@ function planWrite(
   for (const r of ordered) idByLabel.set((r.tagId || r.name!).toLowerCase(), randomUUID());
 
   // A parent is a pig made by this import, or one already on the farm; otherwise nothing.
-  const resolve = (ref?: string) => (ref ? idByLabel.get(ref.toLowerCase()) ?? existingByTag.get(ref.toLowerCase())?.id ?? null : null);
+  // The farm pigs named as parents are remembered with what validation saw, to be checked again in the transaction.
+  const farmParents = new Map<string, FarmParentFacts>();
+  const resolve = (ref?: string) => {
+    if (!ref) return null;
+    const inFile = idByLabel.get(ref.toLowerCase());
+    if (inFile) return inFile;
+    const onFarm = existingByTag.get(ref.toLowerCase());
+    if (!onFarm) return null;
+    farmParents.set(onFarm.id, { label: ref, sex: onFarm.sex, dateOfBirth: onFarm.dateOfBirth });
+    return onFarm.id;
+  };
   // A weight is a calendar day, like every other date a person enters: the day of the import.
   const weighedOn = utcMidnight(now);
 
@@ -333,7 +409,7 @@ function planWrite(
       weights.push({ id: weightId, farmId: ctx.farmId, pigId: id, weightKg, measuredAt: weighedOn, recordedById: ctx.userId });
     if (r.notes) notes.push({ farmId: ctx.farmId, pigId: id, authorId: ctx.userId, body: r.notes });
   }
-  return { pigs, weights, notes };
+  return { pigs, weights, notes, farmParents };
 }
 
 // The reverse direction: "Export CSV" on the Pigs page. Not part of the import evaluation.

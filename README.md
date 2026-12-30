@@ -24,6 +24,14 @@ npm test                 # unit tests (Vitest), see "Testing" below
 The seed creates demo accounts with public passwords, so it only runs against a local database
 (`DATABASE_URL` host `localhost`, `127.0.0.1` or `::1`). To seed anything else, such as a throwaway
 staging database, set `ALLOW_SEED=1` on purpose. It refuses before it connects.
+A URL that carries a `host` or `hostaddr` query parameter (`...@localhost/db?host=...`) is not
+treated as local, because that parameter replaces the host in front of it.
+
+Environment: set `AUTH_SECRET` and `CRON_SECRET`. Off Vercel (a VM, Docker, any host behind a
+proxy) also set `AUTH_TRUST_HOST=true`, or Auth.js rejects every request with an untrusted host
+error; Vercel sets it for you. The daily cron route answers 401 without the right secret.
+Deploying a migration that changes data (such as the litter numbers one): see
+[docs/deploy/litter-numbers-migration.md](docs/deploy/litter-numbers-migration.md).
 
 Seeded accounts:
 

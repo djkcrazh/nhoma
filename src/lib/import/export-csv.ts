@@ -7,8 +7,10 @@
 // SAFETY: a spreadsheet runs a cell that starts with = + - @ (or a tab or carriage return) as a
 // formula, so a pig named `=HYPERLINK("http://evil","click")` would run code on whoever opens the
 // export. Every text cell like that is written with a leading apostrophe, which Excel and Sheets
-// show as plain text; the importer takes that apostrophe off again. Numbers are written as
-// numbers (never as text), so a weight is never touched.
+// show as plain text; the importer takes that apostrophe off again. A cell that already begins with
+// apostrophes before the formula character (a pig named `'=x`) gets one more (`''=x`), and the importer
+// removes exactly one, only when a formula start follows, so every text comes back unchanged.
+// Numbers are written as numbers (never as text), so a weight is never touched.
 //
 // WHAT THE EXPORT KEEPS (and does not)
 //   Kept: tag, name, breed, sex, birth date, current weight, mother, father (by tag, or by name
@@ -54,8 +56,13 @@ export type ExportRow = Record<ExportColumn, string | number>;
 export const EXPORT_HELP =
   "Exports every pig on the farm (not removed ones) with its current weight. Weight history, notes, breedings and litters are not included.";
 
-/** A cell that begins with one of these is read by a spreadsheet as a formula. (Not Papa's default: that one misses a cell with a line break in it.) */
-export const FORMULA_START = /^[=+\-@\t\r]/;
+/**
+ * A cell that begins with one of these, after any run of apostrophes, gets one more apostrophe in front.
+ * A spreadsheet reads the bare character as a formula; the apostrophes-first case is escaped too so that
+ * the importer's single-apostrophe removal (FORMULA_ESCAPE in mapping.ts) is exact.
+ * (Not Papa's default: that one misses a cell with a line break in it.)
+ */
+export const FORMULA_START = /^'*[=+\-@\t\r]/;
 
 /** UTF-8 byte-order mark: tells Excel the file is UTF-8, so French and Chinese names are not garbled. */
 export const UTF8_BOM = "﻿";

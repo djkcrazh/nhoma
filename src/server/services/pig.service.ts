@@ -8,7 +8,7 @@ import {
   ageLabel,
   computeWarnings,
   gestation,
-  isMarketReady,
+  isReadyForMarket,
   resolveStatus,
 } from "@/lib/domain/compute";
 import { DomainPig, FarmSettings, PigStatus, Sex } from "@/lib/domain/types";
@@ -16,7 +16,8 @@ import { EARLIEST_DAY, PigCreateInput, PigUpdateInput, pigStatusSchema } from "@
 import { Prisma } from "@prisma/client";
 import { displayTag } from "./pig-label";
 import { nameKey, suggestNextName as lowestFreeName } from "@/lib/domain/names";
-import { isFutureDay, toDateInput, utcMidnight } from "@/lib/domain/dates";
+import { addDays, isFutureDay, toDateInput, utcMidnight } from "@/lib/domain/dates";
+import { BREEDING_ALERT_TYPES } from "@/lib/domain/alert-keys";
 import { formatLitterNumber } from "@/lib/domain/litter";
 import {
   buildOrderBy,
@@ -123,7 +124,8 @@ export function enrichPig(pig: PigRow, settings: FarmSettings, now = new Date())
     readyForCrossing: pig.readyForCrossing,
     breedingStock: pig.breedingStock,
     castrated: pig.castrated,
-    marketReady: isMarketReady(d, settings, now) && !pig.breedingStock,
+    // The same predicate as the status, the filter and the alert (an eligible sow is NOT market ready).
+    marketReady: isReadyForMarket(d, settings, now),
     gestation: g
       ? {
           daysPregnant: g.daysPregnant,
@@ -337,7 +339,7 @@ async function lockLitter(tx: Tx, litterId: string) {
 async function loadLitter(client: Tx, farmId: string, litterId: string) {
   const litter = await client.litter.findFirst({
     where: { id: litterId, farmId },
-    include: { breeding: { select: { sowId: true, boarId: true } } },
+    include: { breeding: { select: { sowId: true, boarId: true, boar: { select: { tagId: true, name: true } } } } },
   });
   if (!litter) throw new ServiceError("INVALID_LITTER", "Litter not found");
   return litter;
@@ -352,6 +354,8 @@ async function assertLitterLink(
   motherId: string | null,
   dateOfBirth: Date,
   prefix = "",
+  fatherId: string | null = null,
+  restoring?: string,
 ) {
   await lockLitter(tx, litterId);
   const litter = await loadLitter(tx, farmId, litterId);
@@ -359,21 +363,42 @@ async function assertLitterLink(
     where: { litterId, farmId, deletedAt: null, ...(pigId ? { id: { not: pigId } } : {}) },
   });
   const problem = litterLinkProblem({
-    litter: { sowId: litter.breeding.sowId, boarId: litter.breeding.boarId, farrowedAt: litter.farrowedAt, bornAlive: litter.bornAlive },
+    litter: {
+      sowId: litter.breeding.sowId,
+      boarId: litter.breeding.boarId,
+      boarLabel: litter.breeding.boar ? displayTag(litter.breeding.boar) : undefined,
+      farrowedAt: litter.farrowedAt,
+      bornAlive: litter.bornAlive,
+    },
     motherId,
+    fatherId,
     dateOfBirth,
     otherLinkedCount,
+    restoring,
   });
-  if (problem) throw new ServiceError("INVALID_LITTER", `${prefix}${problem}`);
+  // (the restore message already starts with "Restoring <tag> would...": no prefix in front of it)
+  if (problem) throw new ServiceError("INVALID_LITTER", `${restoring && problem.startsWith("Restoring") ? "" : prefix}${problem}`);
   return litter;
 }
 
-/** Close the sow's ACTIVE breeding as FAILED, inside the caller's transaction. Returns how many. */
+/** A pregnancy that ended: its open "overdue" / "ending soon" alerts no longer hold. */
+export async function resolvePregnancyAlerts(tx: Tx, farmId: string, pigId: string) {
+  await tx.notification.updateMany({
+    where: { farmId, pigId, type: { in: [...BREEDING_ALERT_TYPES] }, resolvedAt: null },
+    data: { resolvedAt: new Date() },
+  });
+}
+
+/**
+ * Close the sow's ACTIVE breeding as FAILED, inside the caller's transaction, and resolve its
+ * pregnancy alerts there too (not at the next reconcile). Returns how many breedings closed.
+ */
 async function failActiveBreedings(tx: Tx, farmId: string, sowId: string) {
   const r = await tx.breeding.updateMany({
     where: { farmId, sowId, status: "ACTIVE" },
     data: { status: "FAILED" },
   });
+  await resolvePregnancyAlerts(tx, farmId, sowId);
   return r.count;
 }
 
@@ -795,7 +820,7 @@ export async function createPig(ctx: Ctx, input: PigCreateInput) {
 
   const { pig, breed } = await db
     .$transaction(async (tx) => {
-      if (litterId) await assertLitterLink(tx, ctx.farmId, litterId, null, motherId, dateOfBirth);
+      if (litterId) await assertLitterLink(tx, ctx.farmId, litterId, null, motherId, dateOfBirth, "", fatherId);
       const breed = await resolveBreed(tx, ctx.farmId, input.breed);
       const pig = await tx.pig.create({
         data: {
@@ -986,10 +1011,11 @@ export async function updatePig(ctx: Ctx, pigId: string, input: PigUpdateInput) 
     .$transaction(async (tx) => {
       // A pig in a litter must match it (mother = the litter's sow, born on its farrowing day, room for it).
       // Changing the mother or birth date away from the litter is refused: unlink the pig first.
-      if (nextLitter && (relinking || motherChanged || dobChanged))
+      if (nextLitter && (relinking || motherChanged || fatherChanged || dobChanged))
         await assertLitterLink(
           tx, ctx.farmId, nextLitter, pigId, nextMother, effectiveDob,
-          relinking ? "" : "This pig is part of a litter, so its mother and birth date cannot be changed away from the litter's. Unlink it from the litter first. ",
+          relinking ? "" : "This pig is part of a litter, so its parents and birth date cannot be changed away from the litter's. Unlink it from the litter first. ",
+          nextFather,
         );
       if (input.breed !== undefined) data.breed = await resolveBreed(tx, ctx.farmId, input.breed);
       const res = await tx.pig.updateMany({
@@ -1019,12 +1045,43 @@ export async function updatePig(ctx: Ctx, pigId: string, input: PigUpdateInput) 
   return updated;
 }
 
-export async function markSold(ctx: Ctx, pigId: string, soldAt: Date) {
+/** Sold on `soldAt` (a calendar day), or on the default day (see closePig) when it is left out. */
+export async function markSold(ctx: Ctx, pigId: string, soldAt?: Date) {
   return closePig(ctx, pigId, { soldAt }, "SOLD");
 }
 
-export async function markDead(ctx: Ctx, pigId: string, diedAt: Date) {
+export async function markDead(ctx: Ctx, pigId: string, diedAt?: Date) {
   return closePig(ctx, pigId, { diedAt }, "DEAD");
+}
+
+/**
+ * The pig's own dated events, latest of each kind, for checking a sold or died day against them.
+ * (The mirror of the birth-date checks in updatePig: nothing the pig did may come after it left.)
+ */
+async function latestOwnEvents(farmId: string, pigId: string, dateOfBirth: Date) {
+  const [weight, asSow, asBoar, farrowing, child] = await Promise.all([
+    db.weightRecord.findFirst({ where: { pigId }, orderBy: { measuredAt: "desc" }, select: { measuredAt: true } }),
+    db.breeding.findFirst({ where: { farmId, sowId: pigId }, orderBy: { crossingDate: "desc" }, select: { crossingDate: true } }),
+    db.breeding.findFirst({ where: { farmId, boarId: pigId }, orderBy: { crossingDate: "desc" }, select: { crossingDate: true } }),
+    db.litter.findFirst({ where: { farmId, breeding: { sowId: pigId } }, orderBy: { farrowedAt: "desc" }, select: { farrowedAt: true } }),
+    // live AND removed offspring: a removed piglet still has a birth day
+    db.pig.findFirst({
+      where: { farmId, OR: [{ motherId: pigId }, { fatherId: pigId }] },
+      orderBy: { dateOfBirth: "desc" },
+      select: { tagId: true, name: true, dateOfBirth: true },
+    }),
+  ]);
+  return {
+    weight: weight?.measuredAt ?? null,
+    asSow: asSow?.crossingDate ?? null,
+    asBoar: asBoar?.crossingDate ?? null,
+    farrowing: farrowing?.farrowedAt ?? null,
+    child: child ? { label: displayTag(child), dateOfBirth: child.dateOfBirth } : null,
+    latest: [weight?.measuredAt, asSow?.crossingDate, asBoar?.crossingDate, farrowing?.farrowedAt, child?.dateOfBirth, dateOfBirth]
+      .filter((d): d is Date => !!d)
+      .map(utcMidnight)
+      .reduce((a, b) => (b.getTime() > a.getTime() ? b : a)),
+  };
 }
 
 /** One audit line for a pregnancy that ended because its sow left the farm. */
@@ -1059,13 +1116,29 @@ async function closePig(
   if (pig.soldAt || pig.diedAt || pig.status === "SOLD" || pig.status === "DEAD")
     throw new ServiceError("ALREADY_CLOSED", `${label} is already marked ${pig.diedAt || pig.status === "DEAD" ? "dead" : "sold"}`);
 
-  const day = utcMidnight((status === "SOLD" ? data.soldAt : data.diedAt) ?? new Date());
+  const events = await latestOwnEvents(ctx.farmId, pigId, pig.dateOfBirth);
+  const given = status === "SOLD" ? data.soldAt : data.diedAt;
+  // No day given: today (UTC), or the pig's latest event if that is later (a farm ahead of UTC
+  // weighs and crosses on its own, later "today"), but never more than the one day of slack
+  // isFutureDay allows. A day a person gives is used as it is and checked below.
+  const today = utcMidnight(new Date());
+  const later = events.latest.getTime() > today.getTime() ? events.latest : today;
+  const cap = addDays(today, 1);
+  const day = given ? utcMidnight(given) : later.getTime() > cap.getTime() ? cap : later;
+  const what = status === "SOLD" ? "sold" : "death";
   assertDayInRange(day, status === "SOLD" ? "Sold date" : "Date of death");
   if (day.getTime() < utcMidnight(pig.dateOfBirth).getTime())
-    throw new ServiceError("INVALID_INPUT", `The ${status === "SOLD" ? "sold" : "death"} date cannot be before the birth date`);
-  const laterWeight = await db.weightRecord.findFirst({ where: { pigId, measuredAt: { gt: day } }, select: { measuredAt: true } });
-  if (laterWeight)
-    throw new ServiceError("INVALID_INPUT", `A weight is recorded on ${dayOf(laterWeight.measuredAt)}, after that date. Fix the date or the weight first.`);
+    throw new ServiceError("INVALID_INPUT", `The ${what} date cannot be before the birth date`);
+  if (events.weight && utcMidnight(events.weight).getTime() > day.getTime())
+    throw new ServiceError("INVALID_INPUT", `A weight is recorded on ${dayOf(events.weight)}, after that date. Fix the date or the weight first.`);
+  const after = (d: Date | null) => d !== null && utcMidnight(d).getTime() > day.getTime();
+  const tooLate = (event: string) =>
+    new ServiceError("INVALID_INPUT", `The ${what} date ${dayOf(day)} is too early: ${event}. Fix the date or that record first.`);
+  if (after(events.asSow)) throw tooLate(`${label} was crossed as sow on ${dayOf(events.asSow!)}`);
+  if (after(events.asBoar)) throw tooLate(`${label} was used as boar on ${dayOf(events.asBoar!)}`);
+  if (after(events.farrowing)) throw tooLate(`${label} farrowed on ${dayOf(events.farrowing!)}`);
+  if (events.child && after(events.child.dateOfBirth))
+    throw tooLate(`its offspring ${events.child.label} was born on ${dayOf(events.child.dateOfBirth)}`);
 
   const dayData = status === "SOLD" ? { soldAt: day } : { diedAt: day };
   const closed = await db.$transaction(async (tx) => {
@@ -1143,7 +1216,11 @@ export async function deletePig(ctx: Ctx, pigId: string) {
 /**
  * Bring a removed pig back (ADMIN only, same permission as removing). Its sold/dead dates are kept;
  * otherwise it returns as an active pig and its status is recomputed. A closed pregnancy stays closed.
- * Refuses if a live pig somehow holds its tag or name now (they are reserved while removed).
+ * Refuses (and changes nothing) when
+ *   - a live pig somehow holds its tag or name now (they are reserved while removed): DUPLICATE_TAG_ID,
+ *   - a parent link is no longer valid (parent removed, wrong sex, not older, cycle): INVALID_PARENT,
+ *   - its litter no longer has room for it, or the mother, father or birth day no longer match: INVALID_LITTER.
+ * Returns { id, status, message }; `message` says "Restored as an active pig" (or that it is still sold or dead).
  */
 export async function restorePig(ctx: Ctx, pigId: string) {
   assertCan(ctx.role, "pig:delete");
@@ -1164,19 +1241,42 @@ export async function restorePig(ctx: Ctx, pigId: string) {
   });
   if (clash)
     throw new ServiceError("DUPLICATE_TAG_ID", `Cannot restore ${label}: another pig now uses its tag or name.`);
-  const res = await db.pig.updateMany({
-    where: { id: pigId, farmId: ctx.farmId, deletedAt: { not: null } },
-    data: { deletedAt: null, status: "HEALTHY" },
+
+  // The parent links must still be a valid family tree edge, exactly as updatePig checks them
+  // (a parent removed since, of the wrong sex, not older any more, or a cycle): never bring back
+  // a pig that would put a bad edge into the tree.
+  try {
+    await validateParents(ctx.farmId, pigId, pig.motherId, pig.fatherId, pig.dateOfBirth);
+  } catch (e) {
+    if (e instanceof ServiceError) throw new ServiceError(e.code, `Cannot restore ${label}: ${e.message}`, e.data);
+    throw e;
+  }
+
+  const settings = await getSettings(ctx.farmId);
+  const status = await db.$transaction(async (tx) => {
+    // Its litter still has to fit it (mother, father, birth day, and room: piglets that joined
+    // meanwhile may have taken its place). The litter lock makes two restores or a restore and a
+    // new piglet take turns.
+    if (pig.litterId)
+      await assertLitterLink(tx, ctx.farmId, pig.litterId, pigId, pig.motherId, pig.dateOfBirth, `Cannot restore ${label}: `, pig.fatherId, label);
+    const res = await tx.pig.updateMany({
+      where: { id: pigId, farmId: ctx.farmId, deletedAt: { not: null } },
+      data: { deletedAt: null, status: "HEALTHY" },
+    });
+    if (res.count === 0) throw new ServiceError("NOT_FOUND", "Removed pig not found");
+    return syncStatus(pigId, settings, tx);
   });
-  if (res.count === 0) throw new ServiceError("NOT_FOUND", "Removed pig not found");
-  await syncStatus(pigId, await getSettings(ctx.farmId));
+
+  const closed = pig.soldAt ? "sold" : pig.diedAt ? "dead" : null;
+  const message = closed ? `Restored; still marked ${closed}` : "Restored as an active pig";
   await logAudit(ctx, {
     action: "RESTORE",
     entityType: "Pig",
     entityId: pigId,
-    summary: `Restored pig ${label}`,
+    summary: `Restored pig ${label}. ${message}${status ? ` (status ${status})` : ""}`,
     before: { deletedAt: pig.deletedAt },
   });
+  return { id: pigId, status: status ?? null, message };
 }
 
 const BULK_MAX = 200;
@@ -1219,7 +1319,6 @@ export async function bulkUpdateStatus(ctx: Ctx, pigIds: string[], action: BulkA
     skipped: [] as { id: string; reason: string }[],
     failures: [] as { id: string; reason: string }[],
   };
-  const today = utcMidnight(new Date());
   for (const id of ids) {
     const pig = byId.get(id);
     if (!pig) {
@@ -1238,7 +1337,7 @@ export async function bulkUpdateStatus(ctx: Ctx, pigIds: string[], action: BulkA
       if (action === "INACTIVE" && pig.status === "INACTIVE") { skip("already inactive"); continue; }
     }
     try {
-      if (action === "SOLD") await markSold(ctx, id, today);
+      if (action === "SOLD") await markSold(ctx, id);
       else if (action === "DELETE") await deletePig(ctx, id);
       else await markInactive(ctx, id);
       result.done++;

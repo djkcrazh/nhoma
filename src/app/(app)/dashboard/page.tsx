@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireCtx } from "@/server/auth/auth";
+import { requireCtxOrRedirect } from "@/server/auth/auth";
 import { dashboardStats, analyticsData } from "@/server/services/stats.service";
 import { listNotifications } from "@/server/services/notification.service";
 import { recentActivity } from "@/server/services/audit.service";
@@ -9,6 +9,7 @@ import { HerdChart } from "@/components/dashboard/HerdChart";
 import { buildAllSeries } from "@/lib/chart/series";
 import { EarTag } from "@/components/ui/EarTag";
 import { TodayLabel } from "@/components/dashboard/TodayLabel";
+import { ForbiddenNotice } from "@/components/dashboard/ForbiddenNotice";
 import { formatDay } from "@/lib/domain/dates";
 
 export const dynamic = "force-dynamic";
@@ -49,8 +50,16 @@ const SEVERITY_COLOR: Record<string, string> = {
 };
 const ATTENTION_ROWS = 3;
 
-export default async function DashboardPage() {
-  const ctx = await requireCtx();
+// searchParams is a Promise in this version of Next.js. `?forbidden=1` is set by the Settings page
+// when it turns a non-admin away; only that exact value shows the notice.
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const raw = await searchParams;
+  const forbidden = (Array.isArray(raw.forbidden) ? raw.forbidden[0] : raw.forbidden) === "1";
+  const ctx = await requireCtxOrRedirect();
   const nowMs = new Date().getTime();
   const [stats, analytics, alerts, activity, weightUpdates] = await Promise.all([
     dashboardStats(ctx),
@@ -92,6 +101,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-4 fade-up">
+      {forbidden && <ForbiddenNotice message="You need to be an admin to open Settings." />}
       <div>
         <h1 className="font-display text-2xl font-bold">Farm overview</h1>
         <p className="mt-0.5 text-sm text-ink-soft">

@@ -36,5 +36,8 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|ico)).*)"],
+  // Skip only Next's own assets and static image files. The extension must END the path: without the
+  // `$`, a path that merely CONTAINS ".ico" or ".png" (a pig tag such as /pigs/A.ico1) would skip the
+  // gate. src/lib/auth-gate.test.ts pins this.
+  matcher: ["/((?!_next/static/|_next/image|favicon\\.ico$|.*\\.(?:svg|png|jpg|ico)$).*)"],
 };

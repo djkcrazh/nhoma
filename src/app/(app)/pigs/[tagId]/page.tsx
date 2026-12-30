@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireCtx } from "@/server/auth/auth";
+import { requireCtxOrRedirect } from "@/server/auth/auth";
 import { getPigByTag } from "@/server/services/pig.service";
 import { getSettings } from "@/server/services/settings.service";
 import { PigProfile } from "@/components/pigs/PigProfile";
@@ -13,7 +13,7 @@ export default async function PigProfilePage({
   params: Promise<{ tagId: string }>;
 }) {
   const { tagId } = await params;
-  const ctx = await requireCtx();
+  const ctx = await requireCtxOrRedirect();
   // A malformed escape in the address (%E0%A4%A) makes decodeURIComponent throw: that is a
   // missing pig, not a crash.
   let label: string;

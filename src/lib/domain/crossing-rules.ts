@@ -40,6 +40,29 @@ export function findOverlap(
   return worst;
 }
 
+export type Unavailable = "removed" | "dead" | "sold" | "inactive";
+
+/**
+ * Why a pig cannot be crossed at all (a sow or a boar), or null. These are hard blocks: no
+ * written reason overrides them. Reads the dates AND the materialized status, so a row whose
+ * status says SOLD, DEAD or INACTIVE is refused even when its date column was never filled.
+ * A removed pig is checked first: removing a pig also sets its status to INACTIVE.
+ * INACTIVE matters because an inactive sow raises no alerts and is skipped by the daily
+ * reconcile: a pregnancy on her would never be watched.
+ */
+export function unavailableReason(pig: {
+  deletedAt: Date | null;
+  soldAt: Date | null;
+  diedAt: Date | null;
+  status: string;
+}): Unavailable | null {
+  if (pig.deletedAt) return "removed";
+  if (pig.diedAt || pig.status === "DEAD") return "dead";
+  if (pig.soldAt || pig.status === "SOLD") return "sold";
+  if (pig.status === "INACTIVE") return "inactive";
+  return null;
+}
+
 /** "S1 is 120 days old; crossing normally starts at 240 days and 120 kg" */
 export function eligibilityMessage(tag: string, s: BreedingShortfall, settings: FarmSettings): string {
   const is: string[] = [];

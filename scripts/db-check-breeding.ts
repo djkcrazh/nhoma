@@ -17,6 +17,7 @@ import {
 } from "@/server/services/breeding.service";
 import { reconcileFarm, dismiss, listNotifications, markRead } from "@/server/services/notification.service";
 import { getSettings, updateSettings } from "@/server/services/settings.service";
+import { bulkUpdateStatus, deletePig, markDead, markSold, updatePig } from "@/server/services/pig.service";
 
 const dayMs = 86_400_000;
 const addDay = (d: Date, n: number) => new Date(d.getTime() + n * dayMs);
@@ -594,6 +595,70 @@ async function main() {
     const types = (await db.notification.findMany({ where: { pigId: p.id, resolvedAt: null } })).map((n) => n.type);
     assert.ok(types.includes("BREEDING_READY"));
     assert.ok(!types.includes("MARKET_READY"));
+  });
+
+  // ---------------------------------------------------------------- inactive pigs, alerts when a sow leaves
+  await check("INACTIVE is a hard block for the sow and the boar (set her active first); no breeding is left behind", async () => {
+    const s = await sow();
+    await bulkUpdateStatus(ctx, [s.id], "INACTIVE");
+    assert.equal((await db.pig.findUniqueOrThrow({ where: { id: s.id } })).status, "INACTIVE");
+    const e = await refuses(() => cross(s.id, 3, { eligibilityOverrideReason: "a person typed this", overrideReason: "and this" }), "INVALID_INPUT", "is inactive: set her active before crossing");
+    assert.ok(e.message.startsWith(s.tagId!));
+    assert.equal(await db.breeding.count({ where: { sowId: s.id } }), 0);
+    const b = await boar();
+    await db.pig.update({ where: { id: b.id }, data: { status: "INACTIVE" } });
+    const ok = await sow();
+    await refuses(() => cross(ok.id, 3, { boarId: b.id }), "INVALID_INPUT", "is inactive: set him active before crossing");
+    assert.equal(await db.breeding.count({ where: { sowId: ok.id } }), 0);
+    // set her active again (status is recomputed from her facts) and the crossing goes through
+    await updatePig(ctx, s.id, { status: "HEALTHY" });
+    await cross(s.id, 3);
+    assert.equal((await db.pig.findUniqueOrThrow({ where: { id: s.id } })).status, "PREGNANT");
+  });
+
+  await check("RACE: crossing while the sow is set inactive: never an ACTIVE breeding on an inactive sow", async () => {
+    for (let round = 0; round < 8; round++) {
+      const s = await sow();
+      await Promise.allSettled([cross(s.id, 3), bulkUpdateStatus(ctx, [s.id], "INACTIVE")]);
+      const row = await db.pig.findUniqueOrThrow({ where: { id: s.id } });
+      assert.equal(row.status, "INACTIVE", `round ${round}`);
+      assert.equal(await activeCount(s.id), 0, `round ${round}: an inactive sow carries no active pregnancy`);
+    }
+  });
+
+  await check("an INACTIVE sow that somehow has an ACTIVE breeding can still farrow or have it closed (not stranded)", async () => {
+    const s = await sow();
+    const b = await db.breeding.create({ data: { farmId: farm.id, sowId: s.id, crossingDate: daysAgoDay(120) } });
+    await db.pig.update({ where: { id: s.id }, data: { status: "INACTIVE" } });
+    const r = await recordFarrowing(ctx, { breedingId: b.id, farrowedAt: daysAgoDay(1), bornAlive: 9, stillborn: 0 });
+    assert.equal(r.litter.bornAlive, 9);
+    assert.equal((await db.breeding.findUniqueOrThrow({ where: { id: b.id } })).status, "FARROWED");
+    assert.equal((await db.pig.findUniqueOrThrow({ where: { id: s.id } })).status, "INACTIVE", "she stays inactive");
+    const s2 = await sow();
+    const b2 = await db.breeding.create({ data: { farmId: farm.id, sowId: s2.id, crossingDate: daysAgoDay(120) } });
+    await db.pig.update({ where: { id: s2.id }, data: { status: "INACTIVE" } });
+    await closeBreeding(ctx, b2.id, "ABORTED");
+    assert.equal((await db.breeding.findUniqueOrThrow({ where: { id: b2.id } })).status, "ABORTED");
+  });
+
+  await check("a sow that leaves (sold, dead, removed, inactive) has her pregnancy alerts resolved at once, not at the next reconcile", async () => {
+    const f = await makeFarm("leaves");
+    const mk = async (tag: string) => {
+      const p = await db.pig.create({ data: { farmId: f.farm.id, tagId: tag, breed: "Duroc", sex: "FEMALE", dateOfBirth: daysAgoDay(700) } });
+      await db.weightRecord.create({ data: { farmId: f.farm.id, pigId: p.id, weightKg: 150, measuredAt: daysAgoDay(1) } });
+      await recordCrossing(f.admin, { sowId: p.id, crossingDate: daysAgoDay(120) }); // overdue
+      return p;
+    };
+    const [a, b, c, d, keep] = [await mk("LV-SOLD"), await mk("LV-DEAD"), await mk("LV-GONE"), await mk("LV-INACT"), await mk("LV-KEEP")];
+    await reconcileFarm(f.farm.id);
+    const open = (id: string) => db.notification.count({ where: { pigId: id, type: "OVERDUE_PREGNANCY", resolvedAt: null } });
+    for (const p of [a, b, c, d, keep]) assert.equal(await open(p.id), 1, p.tagId!);
+    await markSold(f.admin, a.id, daysAgoDay(0));
+    await markDead(f.admin, b.id, daysAgoDay(0));
+    await deletePig(f.admin, c.id);
+    await bulkUpdateStatus(f.admin, [d.id], "INACTIVE");
+    for (const p of [a, b, c, d]) assert.equal(await open(p.id), 0, `${p.tagId} resolved without a reconcile`);
+    assert.equal(await open(keep.id), 1, "other sows keep theirs");
   });
 
   await check("notification actions only touch the caller's farm", async () => {

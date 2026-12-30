@@ -22,6 +22,8 @@ export function canonicalBreed(raw: string, known: Iterable<string>): string {
 export interface LitterFacts {
   sowId: string;
   boarId: string | null;
+  /** How to name the litter's boar in a message (his tag or name). Display only, never read back. */
+  boarLabel?: string;
   farrowedAt: Date;
   bornAlive: number;
 }
@@ -30,21 +32,31 @@ export interface LitterFacts {
  * May a pig join this litter? Returns a plain-language reason when it may not, otherwise null.
  *   - its mother is the litter's sow
  *   - its date of birth is the litter's farrowing day
+ *   - its father, when one is set, is the litter's boar (an empty father is fine: the caller
+ *     defaults it to the boar; nothing is ever inferred from a tag or name)
  *   - the litter's linked piglets (live ones, counting this one) do not exceed bornAlive
  * `otherLinkedCount` = live piglets ALREADY linked to the litter, not counting this pig.
  */
 export function litterLinkProblem(args: {
   litter: LitterFacts;
   motherId: string | null | undefined;
+  /** The pig's father, if set. Omit or null = no father recorded (no conflict). */
+  fatherId?: string | null;
   dateOfBirth: Date;
   otherLinkedCount: number;
+  /** Set when a removed pig is being restored: the full-litter message says so. */
+  restoring?: string;
 }): string | null {
-  const { litter, motherId, dateOfBirth, otherLinkedCount } = args;
+  const { litter, motherId, fatherId, dateOfBirth, otherLinkedCount, restoring } = args;
   if (motherId !== litter.sowId) return "This litter was born to a different sow. The pig's mother must be the litter's sow.";
+  if (litter.boarId && fatherId && fatherId !== litter.boarId)
+    return `This litter's father is ${litter.boarLabel ?? "another boar"}. The pig's father must be that boar (or left empty).`;
   if (toDateInput(dateOfBirth) !== toDateInput(litter.farrowedAt))
     return `This litter was born on ${toDateInput(litter.farrowedAt)}. The pig's birth date must be the same day.`;
   if (otherLinkedCount + 1 > litter.bornAlive)
-    return `This litter had ${litter.bornAlive} born alive and ${otherLinkedCount} piglet${otherLinkedCount === 1 ? " is" : "s are"} already linked. No room for another.`;
+    return restoring
+      ? `Restoring ${restoring} would put ${otherLinkedCount + 1} piglets in a litter of ${litter.bornAlive}: remove one first, or unlink this piglet.`
+      : `This litter had ${litter.bornAlive} born alive and ${otherLinkedCount} piglet${otherLinkedCount === 1 ? " is" : "s are"} already linked. No room for another.`;
   return null;
 }
 

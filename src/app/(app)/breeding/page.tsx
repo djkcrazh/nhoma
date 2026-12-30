@@ -1,4 +1,4 @@
-import { requireCtx } from "@/server/auth/auth";
+import { requireCtxOrRedirect } from "@/server/auth/auth";
 import { listActivePregnancies, listRecentLitters } from "@/server/services/breeding.service";
 import { listPigs } from "@/server/services/pig.service";
 import { getSettings } from "@/server/services/settings.service";
@@ -7,7 +7,7 @@ import { BreedingBoard } from "@/components/breeding/BreedingBoard";
 export const dynamic = "force-dynamic";
 
 export default async function BreedingPage() {
-  const ctx = await requireCtx();
+  const ctx = await requireCtxOrRedirect();
   const [pregnancies, litters, crossReady, settings] = await Promise.all([
     listActivePregnancies(ctx),
     listRecentLitters(ctx),

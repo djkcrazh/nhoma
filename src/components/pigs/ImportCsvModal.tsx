@@ -34,7 +34,7 @@ import {
   MAX_IMPORT_ROWS,
 } from "@/lib/import/columns";
 import { decodeCsvBytes, isLegacyEncoding, type CsvEncoding, type LegacyCsvEncoding } from "@/lib/import/decode";
-import { hasValueSource, isDateOrderSensitive, type ImportMapping } from "@/lib/import/mapping";
+import { DATE_FIELDS, hasValueSource, isDateOrderSensitive, type ImportMapping } from "@/lib/import/mapping";
 import { parseCsvText } from "@/lib/import/parse";
 import { suggestMapping, type MappingSuggestion } from "@/lib/import/suggest";
 
@@ -329,7 +329,7 @@ export function ImportCsvModal({
                 {report.invalid} with errors
               </span>
             )}
-            {hasValueSource(report.mapping.fields.dateOfBirth) && isDateOrderSensitive(report.mapping.transforms.dateFormat) && (
+            {DATE_FIELDS.some((f) => hasValueSource(report.mapping.fields[f])) && isDateOrderSensitive(report.mapping.transforms.dateFormat) && (
               <span className="status-badge status-badge--neutral" title="Change this with Edit column matching">
                 <span className="dot" />
                 dates read {report.mapping.transforms.dateFormat.startsWith("dd") ? "day first" : "month first"} ({report.mapping.transforms.dateFormat})

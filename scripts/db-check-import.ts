@@ -7,12 +7,13 @@
 import assert from "node:assert/strict";
 import { db } from "@/server/db";
 import { check, makeFarm, summary } from "./db-helpers";
-import { exportPigs, importPigs } from "@/server/services/import.service";
+import { exportPigs, importPigs, importWriteFailure } from "@/server/services/import.service";
 import { enrichPig, pigInclude, syncStatus, toDomainPig } from "@/server/services/pig.service";
 import { getSettings } from "@/server/services/settings.service";
 import { buildExportCsv } from "@/lib/import/export-csv";
 import { decodeCsvBytes } from "@/lib/import/decode";
 import { parseCsvText } from "@/lib/import/parse";
+import { Prisma } from "@prisma/client";
 import { defaultMapping, type ImportMapping } from "@/lib/import/mapping";
 import { suggestMapping } from "@/lib/import/suggest";
 import { resolveStatus } from "@/lib/domain/compute";
@@ -137,6 +138,21 @@ async function main() {
     assert.ok(lines.some((l) => l.startsWith("S-1,") && l.includes(",150.5,")), "a weight is a plain number");
     assert.ok(!lines.some((l) => /(^|,)=HYPERLINK/.test(l)), "no bare formula cell");
     // Old code: Papa.unparse(rows) with no escaping at all.
+  });
+
+  await check("names that start with an apostrophe and a formula character survive export -> import", async () => {
+    const f = await makeFarm("apostrophe");
+    const names = ["=x", "'=x", "''=x", "+1", "'+1", "-5", "@home", "'plain", "O'Brien"];
+    for (const [i, name] of names.entries()) await seedPig(f, { tagId: `AP-${i}`, name, sex: "FEMALE", dateOfBirth: day("2024-01-01") });
+    const text = decodeCsvBytes(new TextEncoder().encode(buildExportCsv(await exportPigs(f.admin)))).text;
+    const parsed = parseCsvText(text);
+    const g = await makeFarm("apostrophe-back");
+    const { mapping } = suggestMapping(parsed.headers, parsed.records);
+    const res = await importPigs(g.admin, parsed.records, confirmed(mapping), false, { meta: parsed.meta });
+    assert.equal(res.imported, names.length, JSON.stringify(res.results.filter((r) => !r.ok)));
+    const back = await db.pig.findMany({ where: { farmId: g.farm.id }, orderBy: { tagId: "asc" } });
+    assert.deepEqual(back.map((p) => p.name), names);
+    // Old code: `'=x` was exported as it was and came back as `=x`.
   });
 
   await check("an empty farm exports a header-only file", async () => {
@@ -321,6 +337,56 @@ async function main() {
       assert.equal(await db.pig.count({ where: { farmId: f.farm.id } }), 40, "no pig written twice, none half-written");
       assert.equal(await db.auditLog.count({ where: { farmId: f.farm.id, action: "IMPORT" } }), 1);
     }
+  });
+
+  // =============================================================================================
+  // 4b. THE WRITE FAILS FOR A REASON THAT IS NOT A BUG
+  // =============================================================================================
+  await check("a deadlock or serialization failure is the friendly 'another import is running' message", async () => {
+    const known = (code: string, meta?: Record<string, unknown>) => new Prisma.PrismaClientKnownRequestError("boom", { code, clientVersion: "test", meta });
+    for (const e of [
+      known("P2034"),
+      known("P2010", { code: "40P01" }),
+      known("P2010", { code: "40001" }),
+      Object.assign(new Error("deadlock detected"), { code: "40P01" }),
+    ]) {
+      const friendly = importWriteFailure(e);
+      assert.equal((friendly as { code?: string } | null)?.code, "IMPORT_CONFLICT");
+      assert.equal(friendly?.message, "Another import is running. Wait a moment and try again.");
+    }
+    assert.equal((importWriteFailure(known("P2002")) as { code?: string }).code, "IMPORT_CONFLICT");
+    assert.equal((importWriteFailure(known("P2028")) as { code?: string }).code, "IMPORT_TIMEOUT");
+    assert.equal(importWriteFailure(new Error("connect ECONNREFUSED")), null);
+    // Old code: only P2002 and P2028 were mapped; a deadlock reached the person as a raw Prisma error.
+  });
+
+  await check("a parent changed between validation and commit refuses the whole import", async () => {
+    const f = await makeFarm("parent-race");
+    const mom = await seedPig(f, { tagId: "MOM", sex: "FEMALE", dateOfBirth: day("2022-01-01") });
+    const rows = [
+      { tagId: "KID-1", breed: "Landrace", sex: "F", dateOfBirth: "2024-01-01", motherTagId: "MOM" },
+      { tagId: "KID-2", breed: "Landrace", sex: "F", dateOfBirth: "2024-02-01" },
+    ];
+    const attempt = async (mutate: () => Promise<unknown>) => {
+      await assert.rejects(
+        () => importPigs(f.admin, rows, defaultMapping(), false, { beforeWrite: async () => void (await mutate()) }),
+        (e: unknown) => (e as { code?: string }).code === "IMPORT_CONFLICT" && /parent "MOM" was changed or removed/.test((e as Error).message),
+      );
+      assert.equal(await db.pig.count({ where: { farmId: f.farm.id, tagId: { in: ["KID-1", "KID-2"] } } }), 0, "nothing written, not even the unrelated row");
+      assert.equal(await db.auditLog.count({ where: { farmId: f.farm.id, action: "IMPORT" } }), 0);
+    };
+    await attempt(() => db.pig.update({ where: { id: mom.id }, data: { dateOfBirth: day("2024-06-01") } })); // now younger than the child
+    await db.pig.update({ where: { id: mom.id }, data: { dateOfBirth: day("2022-01-01") } });
+    await attempt(() => db.pig.update({ where: { id: mom.id }, data: { sex: "MALE" } }));
+    await db.pig.update({ where: { id: mom.id }, data: { sex: "FEMALE" } });
+    await attempt(() => db.pig.update({ where: { id: mom.id }, data: { deletedAt: new Date() } }));
+    await db.pig.update({ where: { id: mom.id }, data: { deletedAt: null } });
+    // An unchanged parent still imports (and an unrelated change elsewhere does not matter).
+    const ok = await importPigs(f.admin, rows, defaultMapping(), false, { beforeWrite: async () => void (await seedPig(f, { tagId: "OTHER", sex: "MALE", dateOfBirth: day("2020-01-01") })) });
+    assert.equal(ok.imported, 2);
+    const kid = await db.pig.findFirstOrThrow({ where: { farmId: f.farm.id, tagId: "KID-1" } });
+    assert.equal(kid.motherId, mom.id);
+    // Old code: the parent's sex, birth date and removal were read once, before the transaction, and never re-checked.
   });
 
   // =============================================================================================

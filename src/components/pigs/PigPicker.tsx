@@ -5,6 +5,7 @@ import { searchPigOptionsAction } from "@/server/actions";
 import { Sex } from "@/lib/domain/types";
 import { Icon } from "@/components/ui/NhomaIcons";
 import { createLatestGuard } from "@/lib/ui/latest";
+import { isPickerExpanded, pickerListState } from "@/lib/ui/picker-state";
 
 interface Option {
   id: string;
@@ -29,7 +30,9 @@ const toPicked = (o: Option): PickedPig => ({ id: o.id, tagId: o.tagId, name: o.
  *
  * Keyboard: Up/Down move, Enter picks (and NEVER submits the form around it), Escape closes just
  * the list (the dialog stays; see Modal), Tab or clicking away closes the list. An answer to an
- * older query is ignored. `onDraftChange` reports the text typed but not picked, so a form can
+ * older query is ignored. `forParent` also offers dead and sold pigs (a mother or father stays a
+ * parent after it has left the herd); leave it off for a crossing, which needs a living pig.
+ * `onDraftChange` reports the text typed but not picked, so a form can
  * refuse to save while a half-typed parent is sitting in the box.
  */
 export function PigPicker({
@@ -40,6 +43,7 @@ export function PigPicker({
   placeholder,
   excludeId,
   onDraftChange,
+  forParent,
 }: {
   label: string;
   sex?: Sex;
@@ -48,6 +52,8 @@ export function PigPicker({
   placeholder?: string;
   excludeId?: string;
   onDraftChange?: (draft: string) => void;
+  /** Search for a pig to name as a parent: dead and sold pigs are offered too. */
+  forParent?: boolean;
 }) {
   const uid = useId();
   const inputId = `${uid}-input`;
@@ -57,27 +63,34 @@ export function PigPicker({
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState<Option[]>([]);
   const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [highlight, setHighlight] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const guard = useRef(createLatestGuard());
 
-  const listVisible = open && !value && options.length > 0;
+  // One rule for the list and for aria-expanded (see lib/ui/picker-state): an open picker with no
+  // matches still shows a "No matches" row and counts as expanded, so Escape closes only the list.
+  const listState = pickerListState({ open, hasValue: !!value, loading, optionCount: options.length });
+  const expanded = isPickerExpanded(listState);
+  const listVisible = listState === "options";
 
   const search = useCallback(
     (q: string) => {
       if (timer.current) clearTimeout(timer.current);
       const token = guard.current.next();
+      setLoading(true);
       timer.current = setTimeout(async () => {
-        const res = await searchPigOptionsAction(q.trim(), sex);
+        const res = await searchPigOptionsAction(q.trim(), sex, { forParent });
         if (!guard.current.isLatest(token)) return; // an older query answering late
+        setLoading(false);
         if (res.ok) {
           setOptions((res.data as Option[]).filter((o) => o.id !== excludeId));
           setHighlight(0);
         }
       }, 150);
     },
-    [sex, excludeId],
+    [sex, excludeId, forParent],
   );
 
   useEffect(() => {
@@ -96,6 +109,7 @@ export function PigPicker({
   function close() {
     guard.current.invalidate();
     if (timer.current) clearTimeout(timer.current);
+    setLoading(false);
     setOpen(false);
   }
 
@@ -142,7 +156,7 @@ export function PigPicker({
         e.preventDefault();
         e.stopPropagation();
       }
-    } else if (e.key === "Escape" && (open || listVisible)) {
+    } else if (e.key === "Escape" && expanded) {
       e.preventDefault();
       e.stopPropagation();
       close();
@@ -188,7 +202,7 @@ export function PigPicker({
           className="input"
           role="combobox"
           aria-autocomplete="list"
-          aria-expanded={listVisible}
+          aria-expanded={expanded}
           aria-controls={listId}
           aria-activedescendant={listVisible ? optionId(highlight) : undefined}
           autoComplete="off"
@@ -202,7 +216,7 @@ export function PigPicker({
           onKeyDown={onKeyDown}
         />
       )}
-      {listVisible && (
+      {expanded && (
         <div
           id={listId}
           role="listbox"
@@ -213,6 +227,16 @@ export function PigPicker({
           // does not close it before the click lands.
           onMouseDown={(e) => e.preventDefault()}
         >
+          {listState === "searching" && (
+            <div role="option" aria-disabled="true" aria-selected="false" className="px-2.5 py-1.5 text-sm text-ink-faint">
+              Searching…
+            </div>
+          )}
+          {listState === "empty" && (
+            <div role="option" aria-disabled="true" aria-selected="false" className="px-2.5 py-1.5 text-sm text-ink-faint">
+              No matches
+            </div>
+          )}
           {options.map((o, i) => (
             <div
               key={o.id}

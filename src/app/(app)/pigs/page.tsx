@@ -1,4 +1,4 @@
-import { requireCtx } from "@/server/auth/auth";
+import { requireCtxOrRedirect } from "@/server/auth/auth";
 import { listPigs } from "@/server/services/pig.service";
 import { getSettings } from "@/server/services/settings.service";
 import { db } from "@/server/db";
@@ -20,7 +20,7 @@ export default async function PigsPage({
     const v = raw[k];
     return Array.isArray(v) ? v[0] : v;
   };
-  const ctx = await requireCtx();
+  const ctx = await requireCtxOrRedirect();
   const isAdmin = ctx.role === "ADMIN";
   const removed = isAdmin && one("removed") === "1"; // the removed-pigs view is for admins only
 

@@ -22,7 +22,7 @@
 import { pigCreateSchema } from "@/lib/validations/pig";
 import { nameKey } from "@/lib/domain/names";
 import { isFutureDay } from "@/lib/domain/dates";
-import type { ImportLifecycle, MappingIssue } from "./mapping";
+import { isShortYearFormat, type DateFormat, type ImportLifecycle, type MappingIssue } from "./mapping";
 
 // The standard row shape Nhoma expects. Everything is text at this point.
 // `weightKg?: string` means the key is OPTIONAL (may be missing). Python: `NotRequired[str]` in a TypedDict.
@@ -169,6 +169,12 @@ export interface ValidateOptions {
   breeds?: BreedRules;
   /** "Now" for the future-date checks. */
   now?: Date;
+  /**
+   * The date style the rows were read with. When it writes the year with two digits and a date lands in
+   * the future (03/04/98 read as 2098), the row error also says so, because the likely cause is the year,
+   * not the pig. Absent: no hint (pure/eval use).
+   */
+  dateFormat?: DateFormat;
 }
 
 // What validateImportRows returns.
@@ -351,15 +357,25 @@ export function validateImportRows(
     // The form schema allows a day of slack for a farm east of UTC; a file is a record of the past, so
     // here "tomorrow" (by the UTC calendar) is refused.
     const futureMessage = "dateOfBirth: Date cannot be in the future";
-    if (dobDay && isFutureDay(new Date(`${dobDay}T00:00:00Z`), now, 0) && !errors.includes(futureMessage))
-      errors.push(futureMessage);
+    // A two-digit year is read as 20yy, so an old-looking year (98) lands in the future: say so, after
+    // the base message (which stays as it is), because the year is the likely cause.
+    const shortYearHint = (field: string, day: string) =>
+      `${field}: read as ${day.slice(0, 4)}: two-digit years are read as 20yy; write the year in four digits if this pig is older`;
+    const hintShortYear = options.dateFormat !== undefined && isShortYearFormat(options.dateFormat);
+    if (dobDay && isFutureDay(new Date(`${dobDay}T00:00:00Z`), now, 0)) {
+      if (!errors.includes(futureMessage)) errors.push(futureMessage);
+      if (hintShortYear) errors.push(shortYearHint("dateOfBirth", dobDay));
+    }
     for (const [day, field, what] of [
       [sold, "soldAt", "sold"],
       [died, "diedAt", "died"],
     ] as const) {
       if (!day) continue;
       if (dobDay && day < dobDay) errors.push(`${field}: the pig cannot have ${what} (${day}) before it was born (${dobDay})`);
-      if (isFutureDay(new Date(`${day}T00:00:00Z`), now, 0)) errors.push(`${field}: ${day} is in the future`);
+      if (isFutureDay(new Date(`${day}T00:00:00Z`), now, 0)) {
+        errors.push(`${field}: ${day} is in the future`);
+        if (hintShortYear) errors.push(shortYearHint(field, day));
+      }
     }
 
     // --- breed against the farm's list ---

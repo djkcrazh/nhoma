@@ -61,9 +61,20 @@ statuses such as "ready for market" just mean active), `soldAt`, `diedAt`, `bree
 `readyForCrossing`. A sold or dead pig needs its date; a status that contradicts the dates is a row error.
 A blank castrated cell on a boar is "not stated" (stored as unknown), not "no".
 
-Rules worth knowing: dates before 1990 are refused; two-digit years (`dd/MM/yy`, `MM/dd/yy`, with `/`,
-`.` or `-`) pivot at 70 (00-69 are 20xx, 70-99 are 19xx) and a result in the future moves back 100
-years; an ISO date may be followed only by a valid time; a weight must be between 0.1 and 2000 kg.
+Rules worth knowing:
+
+- **Two-digit years are 20yy, no pivot.** `dd/MM/yy`, `MM/dd/yy` and `dd-MMM-yy` read `24` as 2024 and
+  `98` as **2098** (not 1998).
+- **`parseDate` is a pure calendar reader.** It reads any real year and gives `None` only for text that is
+  not a real day in that style. The 1990 floor lives in `readDate`, which `applyMapping` (so the import)
+  uses: a year before 1990 is refused with `"..." is before 1990`. The hint "a two-digit year may be read
+  the wrong way" is added only for a two-digit-year style (it cannot apply to a four-digit year).
+- **The validator refuses future dates**: later than today by the UTC calendar, so tomorrow is refused (the
+  Add-pig form keeps one day of slack; an import does not). A two-digit year such as 98 is therefore read
+  as 2098 and refused as a future date, and the row error says it was read as 2098, that two-digit years
+  are read as 20yy, and to write the year in four digits if the pig is older.
+- An ISO date may be followed only by a valid time; a weight must be between 0.1 and 2000 kg.
+
 Parents are found by their tag (or their name when they have no tag) and must be strictly older than the
 pig; a removed parent is an error ("restore it first"). Only an admin's import may add a breed to the
 farm's list; anyone else gets "unknown breed X: ask an admin to add it", and a known breed is matched
@@ -78,6 +89,12 @@ about a second). Nothing is left to do after the commit; anything the caller ask
 (`options.afterCommit`) is non-fatal: if it throws, the import still succeeds and the problem comes back in
 `warnings`.
 
+Before the INSERTs, inside the same transaction, the farm pigs the file names as parents are read again
+(one query by id, `FOR SHARE`) and compared with what validation saw (still there, not removed, same sex
+and birth date). If one changed, nothing is written and the person gets `IMPORT_CONFLICT`. Two imports
+that deadlock, or a write that cannot be serialized, get the same code with "Another import is running.
+Wait a moment and try again."
+
 ## What the export contains (and does not)
 
 Written: tag, name, breed, sex, birth date, current weight, mother and father (by tag, or by name when
@@ -86,7 +103,10 @@ crossing, plus read-only columns (age, last weighed, market ready, days pregnant
 expected farrowing) that the import ignores. The file starts with a UTF-8 byte-order mark so Excel reads
 accents and Chinese. A text cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return is written
 with a leading apostrophe so a spreadsheet cannot run it as a formula; the import takes that apostrophe
-off again.
+off again. The same goes for a text that already starts with apostrophes before such a character: a pig
+named `'=x` is written `''=x`. The import removes exactly one leading apostrophe, and only when what
+follows is `=`, `+`, `-`, `@`, a tab, a carriage return or more apostrophes before one of them, so every
+text comes back unchanged (a leading space is trimmed, as for every cell). Numbers are never escaped.
 
 **Not exported:** weight history (only the current weight, dated the day of the import when read back),
 notes, breedings, pregnancies and litters, alerts, and removed pigs. A pig whose parent was removed is
@@ -118,7 +138,7 @@ built yet.
 # mapping.ts
 def apply_mapping(records: list[dict[str, Any]], mapping: ImportMapping) -> MappedRows: ...
     # MappedRows = {"rows": list[ImportRow], "issues": list[list[{"field": str, "message": str}]]}
-def parse_date(raw: str, fmt: DateFormat) -> str | None: ...      # "03/04/2024","dd/MM/yyyy" -> "2024-04-03"; None before 1990
+def parse_date(raw: str, fmt: DateFormat) -> str | None: ...      # "03/04/2024","dd/MM/yyyy" -> "2024-04-03"; None only when not a real day (any real year reads; the 1990 floor is in readDate)
 def parse_number(raw: str, fmt: Literal["en","eu"]) -> float | None: ...
 def parse_weight(raw: str, default_unit: Literal["kg","lb"], number_format="en") -> str | None: ...
 def needs_date_order_confirmation(mapping) -> bool: ...

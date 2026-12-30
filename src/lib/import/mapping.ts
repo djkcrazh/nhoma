@@ -310,6 +310,9 @@ const MONTH_NUMBER: ReadonlyMap<string, number> = new Map(
   ].flatMap((names, i) => names.map((n) => [n, i + 1] as const)),
 );
 
+/** True when the style writes the year with two digits ("24"), which is read as 20yy. */
+export const isShortYearFormat = (format: DateFormat): boolean => DATE_SHAPES[format].shortYear === true;
+
 /** Why a date cell was refused. */
 export type DateProblem = "format" | "beforeMinYear";
 // "beforeMinYear" still carries the calendar day it read, because parseDate (a pure calendar reader)
@@ -488,13 +491,19 @@ export function readWeight(raw: string, defaultUnit: "kg" | "lb", numberFormat: 
 export function readCell(rec: Record<string, unknown>, source: string | null | undefined): string {
   if (!source || !Object.hasOwn(rec, source)) return "";
   const v = rec[source];
-  // Our export writes a cell that starts with = + - @ as 'text so a spreadsheet cannot run it as
-  // a formula (see export-csv.ts). Take that apostrophe off again so a round trip is lossless.
+  // Our export writes a cell that starts with = + - @ (after any run of apostrophes) with ONE more
+  // apostrophe in front, so a spreadsheet cannot run it as a formula (see export-csv.ts). Take exactly
+  // that one apostrophe off again so a round trip is lossless.
   return typeof v === "string" ? v.trim().replace(FORMULA_ESCAPE, "") : "";
 }
 
-/** The apostrophe Nhoma's export puts in front of a cell that begins with = + - @ tab or CR. */
-const FORMULA_ESCAPE = /^'(?=[=+\-@\t\r])/;
+/**
+ * The ONE apostrophe Nhoma's export puts in front of a cell that begins with = + - @ tab or CR, possibly
+ * after other apostrophes (a pig named `'=x` is written `''=x`). It is removed only when what follows is
+ * itself such a cell, so `'=x`'s round trip is exact. Keep in step with FORMULA_START in export-csv.ts
+ * (export-csv.test.ts checks they agree).
+ */
+export const FORMULA_ESCAPE = /^'(?='*[=+\-@\t\r])/;
 
 /**
  * The value applyMapping uses for one field of one record: the mapped column's cell,
@@ -633,7 +642,8 @@ export function applyMapping(records: Record<string, unknown>[], mapping: Import
         field,
         message:
           r.problem === "beforeMinYear"
-            ? `"${raw}" is before ${MIN_IMPORT_YEAR}: check the year (a two-digit year may be read the wrong way)`
+            ? `"${raw}" is before ${MIN_IMPORT_YEAR}` +
+              (isShortYearFormat(dateFormat) ? ": check the year (a two-digit year may be read the wrong way)" : "")
             : `"${raw}" is not a valid ${dateFormat} date`,
       });
       return "";

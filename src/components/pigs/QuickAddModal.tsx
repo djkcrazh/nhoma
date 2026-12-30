@@ -589,11 +589,11 @@ export function QuickAddModal() {
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <PigPicker label="Mother — optional" sex="FEMALE" value={mother} onChange={setMother} onDraftChange={setMotherDraft} />
+              <PigPicker label="Mother — optional" sex="FEMALE" forParent value={mother} onChange={setMother} onDraftChange={setMotherDraft} />
               {errors.mother && <p className="field-error">{errors.mother}</p>}
             </div>
             <div>
-              <PigPicker label="Father — optional" sex="MALE" value={father} onChange={setFather} onDraftChange={setFatherDraft} />
+              <PigPicker label="Father — optional" sex="MALE" forParent value={father} onChange={setFather} onDraftChange={setFatherDraft} />
               {errors.father && <p className="field-error">{errors.father}</p>}
             </div>
           </div>

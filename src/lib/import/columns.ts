@@ -64,7 +64,8 @@ export const REQUIRED_IMPORT_COLUMNS: readonly ImportColumn[] = ["tagId", "breed
 export const IDENTITY_COLUMNS: readonly ImportColumn[] = ["tagId", "name"];
 
 /**
- * Dates before this year are refused (a typo such as 1924 or a two-digit year read the wrong way).
+ * Dates before this year are refused by the importer, in readDate (a typo such as 1924). parseDate itself
+ * reads any real year. A two-digit year is read as 20yy, so it is never before this year.
  * Nhoma's records do not reach back further, and the pig-farm domain does not need them.
  */
 export const MIN_IMPORT_YEAR = 1990;

@@ -446,7 +446,7 @@ export function PigTable({
     setRestoringId(pig.id);
     try {
       const r = await restorePigAction(pig.id);
-      if (r.ok) toast.success(`${pig.tagId} restored`);
+      if (r.ok) toast.success("Restored. It is active again; mark it inactive if it should stay off the list.");
       else toast.error(r.error);
       router.refresh();
     } catch {

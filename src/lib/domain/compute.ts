@@ -142,6 +142,17 @@ export function resolveStatus(
   return "HEALTHY";
 }
 
+/**
+ * Does this pig show as "ready for market" RIGHT NOW? True exactly when resolveStatus says
+ * READY_FOR_MARKET: weight and age met, not breeding stock, not pregnant, not inactive, sold or
+ * dead, and not a sow that is ready for crossing (she wins). The table, the profile, the CSV
+ * export, the dashboard, the filter and the MARKET_READY alert all use this one predicate.
+ * (isMarketReady alone is only the weight and age test.)
+ */
+export function isReadyForMarket(pig: DomainPig, s: FarmSettings, now: Date = new Date()): boolean {
+  return resolveStatus(pig, s, now) === "READY_FOR_MARKET";
+}
+
 export type WarningType =
   | "OVERDUE_PREGNANCY"
   | "PREGNANCY_ENDING_SOON"
@@ -209,12 +220,7 @@ export function computeWarnings(
 
   // Same precedence as resolveStatus: never both "ready for market" and "ready for crossing",
   // and no market nag for a pig that is pregnant.
-  if (
-    isMarketReady(pig, s, now) &&
-    !pig.breedingStock &&
-    !pig.activeBreeding &&
-    !wantsCrossing(pig, s, now)
-  ) {
+  if (isReadyForMarket(pig, s, now)) {
     warnings.push({
       type: "MARKET_READY",
       severity: "success",

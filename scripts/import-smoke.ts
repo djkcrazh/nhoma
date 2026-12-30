@@ -41,6 +41,7 @@ import { getPairRelatedness } from "@/server/services/relatedness.service";
 import { defaultMapping, type ImportMapping } from "@/lib/import/mapping";
 import { suggestMapping } from "@/lib/import/suggest";
 import type { Ctx } from "@/server/auth/auth";
+import { isLocalDatabaseUrl, databaseHostForMessage } from "@/lib/local-database";
 
 // A helper: copy a mapping and set dateFormatConfirmed = true.
 // This is how the script plays the part of "a human who clicked the day-first/month-first button".
@@ -54,16 +55,10 @@ const ok = (name: string) => {
 
 // Refuse to run against anything but a local database: this script creates farms, users and
 // pigs. Set ALLOW_NONLOCAL_TEST_DB=1 only for a throwaway remote database you own.
+// The rule is the shared one in src/lib/local-database.ts (it also refuses a `?host=` override).
 function assertLocalDatabase() {
-  const host = (() => {
-    try {
-      return new URL(process.env.DATABASE_URL ?? "").hostname;
-    } catch {
-      return "";
-    }
-  })();
-  if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(host) && process.env.ALLOW_NONLOCAL_TEST_DB !== "1") {
-    console.error(`Refusing to run: DATABASE_URL points at "${host || "(unreadable)"}", not a local database.`);
+  if (!isLocalDatabaseUrl(process.env.DATABASE_URL) && process.env.ALLOW_NONLOCAL_TEST_DB !== "1") {
+    console.error(`Refusing to run: DATABASE_URL points at "${databaseHostForMessage(process.env.DATABASE_URL)}", not a local database.`);
     process.exit(2);
   }
 }

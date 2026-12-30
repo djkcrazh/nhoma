@@ -19,6 +19,27 @@ describe("litterLinkProblem", () => {
   });
 });
 
+describe("litterLinkProblem: father and restore", () => {
+  const withBoar = { ...litter, boarLabel: "B-9" };
+  const base = { litter: withBoar, motherId: "sow1", dateOfBirth: dob, otherLinkedCount: 0 };
+  it("a father that is the litter's boar, or none, is fine", () => {
+    expect(litterLinkProblem({ ...base, fatherId: "boar1" })).toBeNull();
+    expect(litterLinkProblem({ ...base, fatherId: null })).toBeNull();
+    expect(litterLinkProblem({ ...base })).toBeNull();
+  });
+  it("a different father is refused and names the litter's boar", () => {
+    expect(litterLinkProblem({ ...base, fatherId: "other" })).toMatch(/litter's father is B-9/);
+  });
+  it("a litter whose breeding has no boar accepts any father", () => {
+    expect(litterLinkProblem({ ...base, litter: { ...withBoar, boarId: null }, fatherId: "other" })).toBeNull();
+  });
+  it("restoring into a full litter says how many piglets it would hold", () => {
+    expect(litterLinkProblem({ litter: { ...litter, bornAlive: 1 }, motherId: "sow1", dateOfBirth: dob, otherLinkedCount: 1, restoring: "K1" })).toBe(
+      "Restoring K1 would put 2 piglets in a litter of 1: remove one first, or unlink this piglet.",
+    );
+  });
+});
+
 describe("breed spelling", () => {
   it("cleans spaces", () => expect(cleanBreed("  Large   White ")).toBe("Large White"));
   it("uses the farm's canonical spelling, ignoring case", () => {

@@ -11,8 +11,9 @@ import { db } from "@/server/db";
 import { check, daysAgoDay, makeFarm, summary } from "./db-helpers";
 import {
   ServiceError, bulkUpdateStatus, checkName, checkTag, createPig, deletePig, getPigByTag, listPigs, markDead, markSold,
-  restorePig, searchPigOptions, suggestNextName, updatePig,
+  restorePig, searchPigOptions, suggestNextName, syncStatus, updatePig,
 } from "@/server/services/pig.service";
+import { getSettings } from "@/server/services/settings.service";
 import { recentWeightUpdates, recordWeight } from "@/server/services/weight.service";
 import { analyticsData, dashboardStats, navCounts } from "@/server/services/stats.service";
 import type { Ctx } from "@/server/auth/auth";
@@ -233,6 +234,7 @@ async function main() {
     const b = await db.breeding.create({ data: { farmId: farm.id, sowId: sow.id, crossingDate: daysAgoDay(20), status: "ACTIVE" } });
     return { sow, breeding: b };
   };
+  const syncStatusFor = async (id: string) => syncStatus(id, await getSettings(farm.id));
   const breedingStatus = async (id: string) => (await db.breeding.findUniqueOrThrow({ where: { id } })).status;
   await check("closePig: twice, sold-then-dead and dead-then-sold are refused; removed pigs refused", async () => {
     const a = await mk(admin);
@@ -521,6 +523,173 @@ async function main() {
     assert.ok(joined.motherId && joined.fatherId, "defaults filled in");
     const wrongDay = await mk(admin, { dateOfBirth: daysAgoDay(8) });
     await rejects(() => updatePig(admin, wrongDay.id, { litterId: litter.id }), "INVALID_LITTER", /born on/);
+  });
+
+  // ---------------------------------------------------------------- 6b. fixes from the PR #8 review
+  console.log("\n6b. restore, litter father, market ready, dates against the pig's own events");
+  await check("restore: refused when the litter has no room (nothing changes); works once a place is free; says it is active", async () => {
+    const { litter } = await litterSetup(1, daysAgoDay(10));
+    const a = await mk(admin, { tagId: tag("K"), dateOfBirth: daysAgoDay(10), litterId: litter.id });
+    await deletePig(admin, a.id);
+    const b = await mk(admin, { dateOfBirth: daysAgoDay(10), litterId: litter.id }); // takes the freed place
+    const e = await rejects(() => restorePig(admin, a.id), "INVALID_LITTER");
+    assert.equal(e.message, `Restoring ${a.tagId} would put 2 piglets in a litter of 1: remove one first, or unlink this piglet.`);
+    assert.ok((await db.pig.findUniqueOrThrow({ where: { id: a.id } })).deletedAt, "still removed");
+    await updatePig(admin, b.id, { litterId: null });
+    const r = await restorePig(admin, a.id);
+    assert.equal(r.message, "Restored as an active pig");
+    assert.notEqual(r.status, "INACTIVE");
+    assert.equal(await db.pig.count({ where: { litterId: litter.id, deletedAt: null } }), 1);
+    const audit = await db.auditLog.findFirstOrThrow({ where: { entityId: a.id, action: "RESTORE" } });
+    assert.match(audit.summary, /Restored as an active pig/);
+    // a sold pig comes back still sold, and the message does not claim otherwise
+    const sold = await mk(admin);
+    await markSold(admin, sold.id, daysAgoDay(2));
+    await deletePig(admin, sold.id);
+    assert.match((await restorePig(admin, sold.id)).message, /still marked sold/);
+  });
+  await check("restore: its litter's sow, birth day and father must still match", async () => {
+    const { litter, sow, boar } = await litterSetup(3, daysAgoDay(10));
+    const a = await mk(admin, { dateOfBirth: daysAgoDay(10), litterId: litter.id });
+    await deletePig(admin, a.id);
+    const other = await mk(admin, { dateOfBirth: daysAgoDay(500) });
+    await db.pig.update({ where: { id: a.id }, data: { motherId: other.id } });
+    await rejects(() => restorePig(admin, a.id), "INVALID_LITTER", /different sow/);
+    await db.pig.update({ where: { id: a.id }, data: { motherId: sow.id } });
+    const otherBoar = await mk(admin, { sex: "MALE", dateOfBirth: daysAgoDay(500) });
+    await db.pig.update({ where: { id: a.id }, data: { fatherId: otherBoar.id } });
+    await rejects(() => restorePig(admin, a.id), "INVALID_LITTER", /litter's father is/);
+    await db.pig.update({ where: { id: a.id }, data: { fatherId: boar.id } });
+    await restorePig(admin, a.id);
+  });
+  await check("restore: RACE with a new piglet for the last place in the litter: exactly one wins", async () => {
+    const { litter } = await litterSetup(2, daysAgoDay(6));
+    await mk(admin, { dateOfBirth: daysAgoDay(6), litterId: litter.id });
+    const a = await mk(admin, { dateOfBirth: daysAgoDay(6), litterId: litter.id });
+    await deletePig(admin, a.id);
+    const r = await Promise.allSettled([restorePig(admin, a.id), mk(worker, { dateOfBirth: daysAgoDay(6), litterId: litter.id })]);
+    assert.equal(r.filter((x) => x.status === "fulfilled").length, 1);
+    assert.equal(await db.pig.count({ where: { litterId: litter.id, deletedAt: null } }), 2);
+  });
+  await check("restore: parents are re-validated like updatePig (removed since, no longer older); a valid tree restores", async () => {
+    const mother = await mk(admin, { dateOfBirth: daysAgoDay(500) });
+    const father = await mk(admin, { sex: "MALE", dateOfBirth: daysAgoDay(500) });
+    const kid = await mk(admin, { dateOfBirth: daysAgoDay(100), motherId: mother.id, fatherId: father.id });
+    await deletePig(admin, kid.id);
+    await deletePig(admin, mother.id);
+    const e = await rejects(() => restorePig(admin, kid.id), "INVALID_PARENT", /Cannot restore .*was removed/);
+    assert.match(e.message, new RegExp(`${mother.tagId}`));
+    assert.ok((await db.pig.findUniqueOrThrow({ where: { id: kid.id } })).deletedAt, "still removed");
+    await restorePig(admin, mother.id);
+    // the mother is now born after the child: not a valid edge any more
+    await db.pig.update({ where: { id: mother.id }, data: { dateOfBirth: daysAgoDay(50) } });
+    await rejects(() => restorePig(admin, kid.id), "INVALID_PARENT", /born before the pig/);
+    await db.pig.update({ where: { id: mother.id }, data: { dateOfBirth: daysAgoDay(500) } });
+    await restorePig(admin, kid.id);
+    assert.equal((await db.pig.findUniqueOrThrow({ where: { id: kid.id } })).deletedAt, null);
+  });
+  await check("litter father: a piglet's father must be the litter's boar (create and edit); left out it defaults to him", async () => {
+    const { litter, boar, sow: litterSow } = await litterSetup(4, daysAgoDay(10));
+    const other = await mk(admin, { sex: "MALE", dateOfBirth: daysAgoDay(500) });
+    const e = await rejects(() => mk(admin, { dateOfBirth: daysAgoDay(10), litterId: litter.id, fatherId: other.id }), "INVALID_LITTER", /litter's father is/);
+    assert.match(e.message, new RegExp(String(boar.tagId)));
+    const ok = await mk(admin, { dateOfBirth: daysAgoDay(10), litterId: litter.id });
+    assert.equal(ok.fatherId, boar.id, "defaults to the litter's boar");
+    const same = await mk(admin, { dateOfBirth: daysAgoDay(10), litterId: litter.id, fatherId: boar.id });
+    assert.equal(same.fatherId, boar.id);
+    await rejects(() => updatePig(admin, ok.id, { fatherId: other.id }), "INVALID_LITTER", /litter's father is/);
+    assert.equal((await db.pig.findUniqueOrThrow({ where: { id: ok.id } })).fatherId, boar.id);
+    // joining by edit with a different father already set is refused too
+    const free = await mk(admin, { dateOfBirth: daysAgoDay(10), fatherId: other.id });
+    await rejects(() => updatePig(admin, free.id, { litterId: litter.id, motherId: litterSow.id }), "INVALID_LITTER", /litter's father is/);
+    // a litter whose breeding has no boar takes any father
+    const sow = await mk(admin, { dateOfBirth: daysAgoDay(500) });
+    const br = await db.breeding.create({ data: { farmId: farm.id, sowId: sow.id, crossingDate: daysAgoDay(125), status: "FARROWED" } });
+    const noBoar = await db.litter.create({ data: { farmId: farm.id, number: ++seq + 2000, breedingId: br.id, farrowedAt: daysAgoDay(10), bornAlive: 2, stillborn: 0 } });
+    await mk(admin, { dateOfBirth: daysAgoDay(10), litterId: noBoar.id, fatherId: other.id });
+  });
+  await check("marketReady agrees with the status: an eligible heavy sow is NOT market ready; a heavy boar is", async () => {
+    const row = async (t: string) => (await listPigs(admin, { search: t })).pigs.find((x) => x.tagId === t)!;
+    const sow = await mk(admin, { tagId: tag("MS"), dateOfBirth: daysAgoDay(300), weightKg: 130 });
+    const young = await mk(admin, { tagId: tag("MY"), dateOfBirth: daysAgoDay(200), weightKg: 110 }); // sow below the breeding age
+    const boar = await mk(admin, { tagId: tag("MB"), sex: "MALE", dateOfBirth: daysAgoDay(200), weightKg: 110 });
+    const stock = await mk(admin, { tagId: tag("MK"), sex: "MALE", dateOfBirth: daysAgoDay(200), weightKg: 110, breedingStock: true });
+    const piglet = await mk(admin, { tagId: tag("MP"), dateOfBirth: daysAgoDay(20), weightKg: 8 });
+    const preg = await sowWithBreeding({ tagId: tag("MG"), weightKg: 130 });
+    await syncStatusFor(preg.sow.id);
+    for (const [p, ready] of [[sow, false], [young, true], [boar, true], [stock, false], [piglet, false], [preg.sow, false]] as const) {
+      const r = await row(p.tagId!);
+      assert.equal(r.marketReady, ready, `${p.tagId} (${r.status})`);
+      assert.equal(r.marketReady, r.status === "READY_FOR_MARKET", `${p.tagId}: marketReady is the status`);
+      assert.equal(r.marketReady, r.warnings.some((w) => w.type === "MARKET_READY"), `${p.tagId}: and the alert`);
+    }
+    assert.equal((await row(sow.tagId!)).status, "READY_FOR_CROSSING");
+    assert.equal((await getPigByTag(admin, sow.tagId!))?.marketReady, false, "the profile says the same");
+  });
+  await check("sold or died date cannot be before the pig's own crossing, farrowing, or offspring (live or removed)", async () => {
+    // a sow: crossed 20 days ago, farrowed 5 days ago, a piglet born that day
+    const sow = await mk(admin, { dateOfBirth: daysAgoDay(500) });
+    const br = await db.breeding.create({ data: { farmId: farm.id, sowId: sow.id, crossingDate: daysAgoDay(20), status: "FARROWED" } });
+    await db.litter.create({ data: { farmId: farm.id, number: ++seq + 3000, breedingId: br.id, farrowedAt: daysAgoDay(5), bornAlive: 1, stillborn: 0 } });
+    const kid = await mk(admin, { dateOfBirth: daysAgoDay(5), motherId: sow.id });
+    const before = (d: number) => daysAgoDay(d);
+    const sowRow = async () => db.pig.findUniqueOrThrow({ where: { id: sow.id } });
+    await rejects(() => markSold(admin, sow.id, before(30)), "INVALID_INPUT", /crossed as sow on/);
+    await rejects(() => markDead(admin, sow.id, before(10)), "INVALID_INPUT", /farrowed on/);
+    await rejects(() => markSold(admin, sow.id, before(10)), "INVALID_INPUT", new RegExp(daysAgoDay(5).toISOString().slice(0, 10)));
+    assert.equal((await sowRow()).soldAt, null);
+    // offspring without a litter record: removed offspring still count
+    const dam = await mk(admin, { dateOfBirth: daysAgoDay(500) });
+    const calf = await mk(admin, { dateOfBirth: daysAgoDay(5), motherId: dam.id });
+    await deletePig(admin, calf.id);
+    await rejects(() => markSold(admin, dam.id, before(10)), "INVALID_INPUT", /its offspring .* was born on/);
+    // a boar's crossing
+    const bo = await mk(admin, { sex: "MALE", dateOfBirth: daysAgoDay(500) });
+    const sw = await mk(admin, { dateOfBirth: daysAgoDay(500) });
+    await db.breeding.create({ data: { farmId: farm.id, sowId: sw.id, boarId: bo.id, crossingDate: daysAgoDay(8), status: "FAILED" } });
+    await rejects(() => markDead(admin, bo.id, before(12)), "INVALID_INPUT", /used as boar on/);
+    // the day of the event itself is fine, and so is any later day
+    await markSold(admin, sow.id, before(5));
+    await markDead(admin, bo.id, before(8));
+    assert.equal((await sowRow()).soldAt!.toISOString(), before(5).toISOString());
+    void kid;
+  });
+  await check("bulk SOLD never throws on a date problem: it reports the pig with a reason", async () => {
+    const odd = await mk(admin, { dateOfBirth: daysAgoDay(400) });
+    // bad data: a crossing dated 5 days ahead (the service would refuse to record it)
+    await db.breeding.create({ data: { farmId: farm.id, sowId: odd.id, crossingDate: daysAgoDay(-5), status: "FAILED" } });
+    const fine = await mk(admin);
+    const res = await bulkUpdateStatus(admin, [odd.id, fine.id], "SOLD");
+    assert.equal(res.done, 1);
+    assert.equal(res.failed, 1);
+    assert.equal(res.failures[0].id, odd.id);
+    assert.match(res.failures[0].reason, /crossed as sow on/);
+  });
+  await check("sold/died with no day given: today, or the pig's later event (a farm ahead of UTC), at most one day ahead", async () => {
+    // The farm is at UTC+13: its "today" is tomorrow in UTC, and it weighed the pig that day.
+    const tomorrow = daysAgoDay(-1);
+    const p = await mk(admin);
+    await recordWeight(admin, { pigId: p.id, weightKg: 60, measuredAt: tomorrow });
+    // the old server stamped utcMidnight(new Date()) = today UTC, which is before that weight:
+    await rejects(() => markSold(admin, p.id, utcMidnight(new Date())), "INVALID_INPUT", /weight is recorded on/);
+    await markSold(admin, p.id); // no day given: the later of today and the pig's latest event
+    assert.equal((await db.pig.findUniqueOrThrow({ where: { id: p.id } })).soldAt!.toISOString(), tomorrow.toISOString());
+    // nothing later than today: today
+    const q = await mk(admin);
+    await markDead(admin, q.id);
+    assert.equal((await db.pig.findUniqueOrThrow({ where: { id: q.id } })).diedAt!.toISOString(), utcMidnight(new Date()).toISOString());
+    // an explicit day is used as given
+    const r = await mk(admin);
+    await markSold(admin, r.id, daysAgoDay(3));
+    assert.equal((await db.pig.findUniqueOrThrow({ where: { id: r.id } })).soldAt!.toISOString(), daysAgoDay(3).toISOString());
+    // bad data far ahead: capped at one day beyond today, so it is refused with the reason, not stamped
+    const far = await mk(admin);
+    await db.weightRecord.create({ data: { farmId: farm.id, pigId: far.id, weightKg: 70, measuredAt: daysAgoDay(-5) } });
+    await rejects(() => markSold(admin, far.id), "INVALID_INPUT", /weight is recorded on/);
+    // bulk uses the same default
+    const w = await mk(admin);
+    await recordWeight(admin, { pigId: w.id, weightKg: 60, measuredAt: tomorrow });
+    assert.equal((await bulkUpdateStatus(admin, [w.id], "SOLD")).done, 1);
   });
 
   // ---------------------------------------------------------------- 7. stats

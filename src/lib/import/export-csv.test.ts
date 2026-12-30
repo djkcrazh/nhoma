@@ -35,7 +35,8 @@ describe("buildExportCsv", () => {
       const cells = Papa.parse<string[]>(body(csv), { header: false }).data[1];
       const written = cells[EXPORT_COLUMNS.indexOf("name")];
       expect(written, evil).toBe(`'${evil}`);
-      expect(FORMULA_START.test(written)).toBe(false);
+      expect(/^[=+\-@\t\r]/.test(written)).toBe(false); // a spreadsheet sees text, not a formula
+      expect(FORMULA_START.test(written)).toBe(true); // (and it begins with the guard apostrophe, so it is never read as a bare formula)
     }
   });
 

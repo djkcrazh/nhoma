@@ -45,7 +45,7 @@ Status: rule 1 and the crossing and farrowing rules (below) are implemented. Rul
 Pure rules: `src/lib/domain/crossing-rules.ts`, `breedingShortfall` in `src/lib/domain/compute.ts`. Dates are calendar days (see `src/lib/domain/dates.ts`).
 
 **Hard blocks: no reason can override these** (error code `INVALID_INPUT`, or `CONFLICT` for the second one):
-1. The sow or the boar is removed, sold or dead; the sow is not female; the boar is not male or is castrated.
+1. The sow or the boar is removed, sold, dead or **inactive**; the sow is not female; the boar is not male or is castrated. An inactive pig raises no alerts and is skipped by the daily reconcile, so a pregnancy on an inactive sow would never be watched: the message is "S1 is inactive: set her active before crossing" ("him" for a boar). The check is `unavailableReason` in `crossing-rules.ts` (it reads the dates and the status). It runs again inside the crossing's transaction with the pig rows locked, so setting a sow inactive at the same moment either wins (the crossing is refused) or waits and closes the new pregnancy. If an inactive sow already carries an ACTIVE breeding (it should not), she can still farrow and the breeding can still be closed: nothing is stranded.
 2. The crossing date is before the sow's or the boar's date of birth.
 3. The crossing date is in the future (one day of slack for time zones, `isFutureDay`).
 4. The sow already has an ACTIVE pregnancy (`CONFLICT`). One active pregnancy per sow is a database rule too: a partial unique index, `Breeding_sowId_active_key`, so two requests at the same moment cannot both win. The loser gets the same plain message ("... already has an active pregnancy").
@@ -68,13 +68,23 @@ Pure rules: `src/lib/domain/crossing-rules.ts`, `breedingShortfall` in `src/lib/
 - Closing a breeding (FAILED or ABORTED) is also one transaction, and only an ACTIVE breeding can be closed.
 - Both end the pregnancy's open "overdue" and "ending soon" alerts at once; the daily reconcile also resolves any alert whose condition no longer holds.
 
+## When a sow or boar leaves, and the dates of its own events
+
+- Selling, killing, removing or setting inactive a sow closes her ACTIVE breeding as FAILED and resolves her "overdue" and "ending soon" alerts in the same transaction (`failActiveBreedings`), the same as farrowing and closing a breeding do. Nothing waits for the next reconcile.
+- A sold or died date cannot be before the pig's birth, its latest weight, its latest crossing (as sow or as boar), its latest farrowing, or the birth of any of its offspring (live or removed). The message names the event and its date. The same day is allowed.
+- When no day is given (the Sold and Dead buttons, bulk sold), the day is the later of today (UTC) and the pig's latest dated event, never more than one day beyond today's UTC day (the slack `isFutureDay` allows). A farm ahead of UTC, which weighs and crosses on its own later "today", can therefore still sell the pig that day. A day a person gives is used as given and checked against the rules above.
+
+## Litters: the boar
+
+A piglet joins a litter only if its mother is the litter's sow, it was born on the farrowing day, there is room (`bornAlive`), and, when its father is set, the father is the boar of the litter's breeding (error `INVALID_LITTER`: "This litter's father is B1"). Left empty, the father defaults to that boar. The same rules apply when a removed piglet is restored: it is refused (nothing changes) if the litter filled up meanwhile ("Restoring K1 would put 2 piglets in a litter of 1: remove one first, or unlink this piglet"), if its mother, father or birth day no longer match, or if a parent link is no longer valid (parent removed, not older, wrong sex, cycle: `INVALID_PARENT`). A restored pig comes back active ("Restored as an active pig"); a pig that was sold or dead stays so.
+
 ## Gestation length
 
 `gestationDays` is a farm setting (Settings page), a whole number from 100 to 130, default 114 (3 months, 3 weeks, 3 days). Every expected farrowing date, countdown and overdue check reads it; nothing hard-codes 114. Changing it moves all open pregnancies at once. A stored value that cannot be read falls back to 114.
 
 ## Ready for crossing vs ready for market
 
-A sow that is breeding-eligible (or flagged ready for crossing by hand) shows READY_FOR_CROSSING even when she also meets the market weight and age: a market-ready sow that can breed is a decision the farmer must see. A sow that is NOT eligible still shows READY_FOR_MARKET; breeding stock never does. The alerts follow the same order: BREEDING_READY and MARKET_READY are never raised together, and a pregnant pig gets no market alert.
+A sow that is breeding-eligible (or flagged ready for crossing by hand) shows READY_FOR_CROSSING even when she also meets the market weight and age: a market-ready sow that can breed is a decision the farmer must see. A sow that is NOT eligible still shows READY_FOR_MARKET; breeding stock never does. The alerts follow the same order: BREEDING_READY and MARKET_READY are never raised together, and a pregnant pig gets no market alert. Everything that shows "Market ready" (the pig table, the profile, the CSV export, the dashboard, the filter, the alert) uses one predicate, `isReadyForMarket` in `compute.ts`, which is true exactly when the status is READY_FOR_MARKET. `isMarketReady` is only the weight and age test: do not use it to label a pig.
 
 ## Rule 2 (note for the future agent): rank recommended mates by path length
 

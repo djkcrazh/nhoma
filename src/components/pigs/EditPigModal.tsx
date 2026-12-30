@@ -219,8 +219,8 @@ export function EditPigModal({
         </div>
         {/* Stacked on phones — see QuickAddModal for the reasoning. */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <PigPicker label="Mother" sex="FEMALE" value={mother} onChange={setMother} excludeId={pig.id} onDraftChange={setMotherDraft} />
-          <PigPicker label="Father" sex="MALE" value={father} onChange={setFather} excludeId={pig.id} onDraftChange={setFatherDraft} />
+          <PigPicker label="Mother" sex="FEMALE" forParent value={mother} onChange={setMother} excludeId={pig.id} onDraftChange={setMotherDraft} />
+          <PigPicker label="Father" sex="MALE" forParent value={father} onChange={setFather} excludeId={pig.id} onDraftChange={setFatherDraft} />
         </div>
         <div className="space-y-2 rounded-lg bg-sunken p-3.5">
           {pig.sex === "MALE" && (

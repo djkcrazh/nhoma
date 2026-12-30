@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { db } from "@/server/db";
 import { loginSchema } from "@/lib/validations/user";
@@ -70,17 +71,29 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
 /**
  * Resolve the authenticated service context or throw Error("UNAUTHENTICATED"). Call at the top of
- * every server action, route handler and page. Reads the user from the database each time.
+ * every server action and route handler. Reads the user from the database on EVERY call: this one
+ * is deliberately not cached, so an action always sees a role change made a moment ago (even by
+ * the same request).
  */
 export async function requireCtx(): Promise<Ctx> {
   const session = await auth();
   return resolveCtxForUser(session?.user?.id);
 }
 
-/** For pages and layouts: same as requireCtx, but sends a signed-out or deactivated user to /login. */
+// One lookup per page render. The (app) layout and the page both ask who the user is; React's
+// cache() makes the second ask reuse the first answer. It is scoped to ONE render pass of ONE
+// request (Next docs: "React.cache is scoped to the current request only"), never shared between
+// requests, so a role change or deactivation is picked up on the very next request.
+const ctxForRender = cache(() => requireCtx());
+
+/**
+ * For pages and layouts: same as requireCtx (same database read), but a signed-out or deactivated
+ * user is sent to /login instead of throwing, and the layout plus the page share one lookup.
+ * Server actions and route handlers must keep using requireCtx().
+ */
 export async function requireCtxOrRedirect(): Promise<Ctx> {
   try {
-    return await requireCtx();
+    return await ctxForRender();
   } catch (e) {
     if (e instanceof Error && e.message === "UNAUTHENTICATED") redirect("/login");
     throw e;

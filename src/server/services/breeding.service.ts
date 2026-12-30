@@ -4,20 +4,17 @@ import { Ctx } from "@/server/auth/auth";
 import { assertCan } from "@/server/auth/permissions";
 import { logAudit } from "./audit.service";
 import { getSettings } from "./settings.service";
-import { ServiceError, syncStatus } from "./pig.service";
+import { ServiceError, resolvePregnancyAlerts, syncStatus } from "./pig.service";
 import { displayTag } from "./pig-label";
 import { pairRelatedness } from "./relatedness.service";
 import { cleanOverrideReason } from "@/lib/domain/relatedness";
 import { breedingShortfall, gestation } from "@/lib/domain/compute";
-import { eligibilityMessage, findOverlap } from "@/lib/domain/crossing-rules";
-import { BREEDING_ALERT_TYPES } from "@/lib/domain/alert-keys";
+import { eligibilityMessage, findOverlap, unavailableReason, type Unavailable } from "@/lib/domain/crossing-rules";
 import { daysBetween, formatDay, isFutureDay, toDateInput, utcMidnight } from "@/lib/domain/dates";
 import { formatLitterNumber } from "@/lib/domain/litter";
 import { MAX_LITTER_COUNT } from "@/lib/validations/pig";
 
 // The rules in words: src/lib/domain/breeding-rules.md.
-
-type Tx = Prisma.TransactionClient;
 
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
@@ -30,19 +27,13 @@ function overrideNeeded(code: string, message: string, needs: string[]) {
   return new ServiceError(code, message, { needs });
 }
 
-/** A pregnancy that ended: its open "overdue" / "ending soon" alerts no longer hold. */
-async function resolvePregnancyAlerts(tx: Tx, farmId: string, pigId: string) {
-  await tx.notification.updateMany({
-    where: { farmId, pigId, type: { in: [...BREEDING_ALERT_TYPES] }, resolvedAt: null },
-    data: { resolvedAt: new Date() },
-  });
-}
-
-function stateOf(pig: { deletedAt: Date | null; soldAt: Date | null; diedAt: Date | null }) {
-  if (pig.deletedAt) return "was removed";
-  if (pig.diedAt) return "is dead";
-  if (pig.soldAt) return "was sold";
-  return null;
+/** The hard block for a sow or boar that cannot be crossed, in words; null when it can. */
+function blockMessage(pig: { tagId: string | null; name: string | null }, why: Unavailable | null, role: "sow" | "boar") {
+  if (!why) return null;
+  const tag = displayTag(pig);
+  if (why === "inactive") return `${tag} is inactive: set ${role === "sow" ? "her" : "him"} active before crossing`;
+  const state = why === "removed" ? "was removed" : why === "dead" ? "is dead" : "was sold";
+  return role === "sow" ? `${tag} ${state}, so she cannot be crossed` : `${tag} ${state}, so he cannot be used`;
 }
 
 export async function recordCrossing(
@@ -70,8 +61,8 @@ export async function recordCrossing(
   });
   if (!sow) throw new ServiceError("NOT_FOUND", "Sow not found");
   if (sow.sex !== "FEMALE") throw new ServiceError("INVALID_INPUT", "Only female pigs can have crossing records");
-  const sowState = stateOf(sow);
-  if (sowState) throw new ServiceError("INVALID_INPUT", `${displayTag(sow)} ${sowState}, so she cannot be crossed`);
+  const sowBlock = blockMessage(sow, unavailableReason(sow), "sow");
+  if (sowBlock) throw new ServiceError("INVALID_INPUT", sowBlock);
   if (daysBetween(sow.dateOfBirth, crossingDate) < 0)
     throw new ServiceError(
       "INVALID_INPUT",
@@ -85,8 +76,8 @@ export async function recordCrossing(
     if (!boar) throw new ServiceError("NOT_FOUND", "Boar not found");
     if (boar.sex !== "MALE") throw new ServiceError("INVALID_INPUT", "Boar must be male");
     if (boar.castrated) throw new ServiceError("INVALID_INPUT", `${displayTag(boar)} is castrated`);
-    const boarState = stateOf(boar);
-    if (boarState) throw new ServiceError("INVALID_INPUT", `${displayTag(boar)} ${boarState}, so he cannot be used`);
+    const boarBlock = blockMessage(boar, unavailableReason(boar), "boar");
+    if (boarBlock) throw new ServiceError("INVALID_INPUT", boarBlock);
     if (daysBetween(boar.dateOfBirth, crossingDate) < 0)
       throw new ServiceError(
         "INVALID_INPUT",
@@ -170,6 +161,19 @@ export async function recordCrossing(
   let breeding;
   try {
     breeding = await db.$transaction(async (tx) => {
+      // Look again, with the rows locked: the checks above ran a moment ago, and someone may have
+      // set the sow inactive, sold her or removed her since. (Setting her inactive takes the same
+      // row lock, so it either finishes first and we stop here, or waits and closes this pregnancy.)
+      const ids = boar ? [sow.id, boar.id] : [sow.id];
+      await tx.$queryRaw`SELECT "id" FROM "Pig" WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR UPDATE`;
+      const fresh = await tx.pig.findMany({
+        where: { id: { in: ids }, farmId: ctx.farmId },
+        select: { id: true, tagId: true, name: true, deletedAt: true, soldAt: true, diedAt: true, status: true },
+      });
+      for (const f of fresh) {
+        const block = blockMessage(f, unavailableReason(f), f.id === sow.id ? "sow" : "boar");
+        if (block) throw new ServiceError("INVALID_INPUT", block);
+      }
       const created = await tx.breeding.create({
         data: {
           farmId: ctx.farmId,

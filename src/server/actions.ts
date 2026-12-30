@@ -23,7 +23,7 @@ import { breedCreateSchema, breedRenameSchema } from "@/lib/validations/breed";
 import { importMappingSchema } from "@/lib/import/mapping";
 import { z } from "zod";
 import { Sex } from "@/lib/domain/types";
-import { utcMidnight } from "@/lib/domain/dates";
+import { parseDateOnly } from "@/lib/domain/dates";
 
 export type ActionResult<T = unknown> =
   | { ok: true; data: T }
@@ -72,18 +72,28 @@ export async function updatePigAction(pigId: string, input: unknown) {
   });
 }
 
-export async function markSoldAction(pigId: string) {
+/** An optional "YYYY-MM-DD" day from the caller; left out, the service picks the default day. */
+function optionalDay(value: string | undefined, what: string): Date | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const day = typeof value === "string" ? parseDateOnly(value) : null;
+  if (!day) throw new pigs.ServiceError("INVALID_INPUT", `${what} must be a date like 2026-12-29`);
+  return day;
+}
+
+/** `soldAt` (optional, "YYYY-MM-DD"): the day of the sale. Left out: today, or the pig's latest event if later. */
+export async function markSoldAction(pigId: string, soldAt?: string) {
   return run(async () => {
     const ctx = await requireCtx();
-    await pigs.markSold(ctx, pigId, utcMidnight(new Date()));
+    await pigs.markSold(ctx, pigId, optionalDay(soldAt, "The sold date"));
     revalidateAll();
   });
 }
 
-export async function markDeadAction(pigId: string) {
+/** `diedAt` (optional, "YYYY-MM-DD"): the day of death. Left out: same default as markSoldAction. */
+export async function markDeadAction(pigId: string, diedAt?: string) {
   return run(async () => {
     const ctx = await requireCtx();
-    await pigs.markDead(ctx, pigId, utcMidnight(new Date()));
+    await pigs.markDead(ctx, pigId, optionalDay(diedAt, "The date of death"));
     revalidateAll();
   });
 }
@@ -100,8 +110,9 @@ export async function deletePigAction(pigId: string) {
 export async function restorePigAction(pigId: string) {
   return run(async () => {
     const ctx = await requireCtx();
-    await pigs.restorePig(ctx, pigId);
+    const restored = await pigs.restorePig(ctx, pigId);
     revalidateAll();
+    return restored; // { id, status, message }: message says "Restored as an active pig"
   });
 }
 

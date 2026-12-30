@@ -6,18 +6,16 @@
 //   npm run test:db        # import-smoke.ts, then every scripts/db-check-*.ts
 import { db } from "@/server/db";
 import type { Ctx } from "@/server/auth/auth";
+import { isLocalDatabaseUrl, databaseHostForMessage } from "@/lib/local-database";
 
-/** Refuse anything but a local database: these scripts create farms, users and pigs. */
+/**
+ * Refuse anything but a local database: these scripts create farms, users and pigs. The rule is
+ * the shared one in src/lib/local-database.ts (it also refuses a `?host=` override).
+ * ALLOW_NONLOCAL_TEST_DB=1 (exactly "1") is the explicit override for a throwaway remote database.
+ */
 export function assertLocalDatabase() {
-  const host = (() => {
-    try {
-      return new URL(process.env.DATABASE_URL ?? "").hostname;
-    } catch {
-      return "";
-    }
-  })();
-  if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(host) && process.env.ALLOW_NONLOCAL_TEST_DB !== "1") {
-    console.error(`Refusing to run: DATABASE_URL points at "${host || "(unreadable)"}", not a local database.`);
+  if (!isLocalDatabaseUrl(process.env.DATABASE_URL) && process.env.ALLOW_NONLOCAL_TEST_DB !== "1") {
+    console.error(`Refusing to run: DATABASE_URL points at "${databaseHostForMessage(process.env.DATABASE_URL)}", not a local database.`);
     process.exit(2);
   }
 }

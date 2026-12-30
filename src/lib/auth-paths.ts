@@ -1,21 +1,26 @@
 // Pure helpers for the request gate (src/proxy.ts) so they can be unit-tested without Next.
 
-/** Pages and endpoints reachable without a session. */
-export const PUBLIC_PATHS = [
-  "/login",
-  "/onboarding",
-  "/api/auth",
-  // Called by the scheduler (vercel.json) with `Authorization: Bearer $CRON_SECRET`, never with
-  // a browser session. The route checks the secret itself and refuses when none is configured.
-  "/api/cron/reconcile",
-];
+/** Pages and endpoints reachable without a session, together with everything under them. */
+export const PUBLIC_PATHS = ["/login", "/onboarding", "/api/auth"];
 
 /**
- * True when `pathname` is one of the public paths or sits under one of them. Matching is on
- * whole path segments: "/login" and "/login/x" are public, "/login-admin" and "/api/authz" are not.
+ * Endpoints that are public at EXACTLY this path and nowhere under it. The scheduler (vercel.json)
+ * calls the cron route with `Authorization: Bearer $CRON_SECRET`, never with a browser session; the
+ * route checks the secret itself and answers 401 when none is configured.
  */
-export function isPublicPath(pathname: string, publicPaths: readonly string[] = PUBLIC_PATHS): boolean {
-  return publicPaths.some((p) => pathname === p || pathname.startsWith(p + "/"));
+export const PUBLIC_EXACT_PATHS = ["/api/cron/reconcile"];
+
+/**
+ * True when `pathname` is public. Matching is on whole path segments: "/login" and "/login/x" are
+ * public, "/login-admin" and "/api/authz" are not; "/api/cron/reconcile" is public but
+ * "/api/cron/reconcile/x" is not.
+ */
+export function isPublicPath(
+  pathname: string,
+  publicPaths: readonly string[] = PUBLIC_PATHS,
+  exactPaths: readonly string[] = PUBLIC_EXACT_PATHS,
+): boolean {
+  return exactPaths.includes(pathname) || publicPaths.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 
 // Auth.js v5 session cookie names (node_modules/@auth/core/lib/utils/cookie.js: defaultCookies).

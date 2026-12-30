@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eligibilityMessage, findOverlap, type EarlierBreeding } from "./crossing-rules";
+import { eligibilityMessage, findOverlap, unavailableReason, type EarlierBreeding } from "./crossing-rules";
 import { DEFAULT_SETTINGS } from "./types";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -52,5 +52,24 @@ describe("eligibilityMessage", () => {
     expect(eligibilityMessage("S1", { tooYoung: true, tooLight: true, ageDays: 100, weightKg: null }, s)).toBe(
       "S1 is 100 days old and has no weight recorded; crossing normally starts at 240 days and 120 kg."
     );
+  });
+});
+
+describe("unavailableReason", () => {
+  const live = { deletedAt: null, soldAt: null, diedAt: null, status: "HEALTHY" };
+  it("is null for a live pig of any working status", () => {
+    for (const status of ["PIGLET", "HEALTHY", "READY_FOR_CROSSING", "PREGNANT", "READY_TO_FARROW", "READY_FOR_MARKET"])
+      expect(unavailableReason({ ...live, status }), status).toBeNull();
+  });
+  it("INACTIVE is a hard block", () => {
+    expect(unavailableReason({ ...live, status: "INACTIVE" })).toBe("inactive");
+  });
+  it("removed wins over inactive (removing sets INACTIVE), dead over sold", () => {
+    expect(unavailableReason({ ...live, deletedAt: new Date(), status: "INACTIVE" })).toBe("removed");
+    expect(unavailableReason({ ...live, soldAt: d("2026-01-01"), diedAt: d("2026-01-02") })).toBe("dead");
+  });
+  it("a SOLD or DEAD status counts even when the date column is empty", () => {
+    expect(unavailableReason({ ...live, status: "SOLD" })).toBe("sold");
+    expect(unavailableReason({ ...live, status: "DEAD" })).toBe("dead");
   });
 });

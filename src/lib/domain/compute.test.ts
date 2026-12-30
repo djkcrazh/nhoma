@@ -5,6 +5,8 @@ import {
   computeWarnings,
   gestation,
   isBreedingEligible,
+  isMarketReady,
+  isReadyForMarket,
   resolveStatus,
 } from "./compute";
 import { DEFAULT_SETTINGS, DomainPig, FarmSettings, PigStatus } from "./types";
@@ -155,6 +157,34 @@ describe("computeWarnings consistency with resolveStatus", () => {
             const t = types(pig({ sex, dateOfBirth: day(age), currentWeightKg: kg, readyForCrossing: flag }));
             expect(t.includes("MARKET_READY") && t.includes("BREEDING_READY")).toBe(false);
           }
+  });
+});
+
+describe("isReadyForMarket: the one predicate behind the table, profile, export, dashboard and alert", () => {
+  // [name, pig, expected]. isMarketReady alone (weight and age) is true for every row but the piglet.
+  const rows: [string, DomainPig, boolean][] = [
+    ["a heavy sow that is NOT eligible (too young)", pig({ dateOfBirth: day(200), currentWeightKg: 110 }), true],
+    ["a heavy boar", pig({ sex: "MALE", dateOfBirth: day(200), currentWeightKg: 110 }), true],
+    ["an eligible, market-weight sow (she is READY_FOR_CROSSING)", pig({ dateOfBirth: day(300), currentWeightKg: 130 }), false],
+    ["a market-weight sow flagged ready for crossing", pig({ dateOfBirth: day(200), currentWeightKg: 110, readyForCrossing: true }), false],
+    ["breeding stock", pig({ sex: "MALE", dateOfBirth: day(200), currentWeightKg: 110, breedingStock: true }), false],
+    ["a pregnant sow", pig({ dateOfBirth: day(200), currentWeightKg: 110, activeBreeding: { crossingDate: day(30) } }), false],
+    ["a piglet", pig({ dateOfBirth: day(20), currentWeightKg: 6 }), false],
+    ["an inactive pig at market weight", pig({ sex: "MALE", dateOfBirth: day(200), currentWeightKg: 110, status: "INACTIVE" }), false],
+    ["a sold pig at market weight", pig({ sex: "MALE", dateOfBirth: day(200), currentWeightKg: 110, soldAt: day(1) }), false],
+    ["a pig that was never weighed", pig({ sex: "MALE", dateOfBirth: day(200), currentWeightKg: null }), false],
+  ];
+  for (const [name, p, expected] of rows)
+    it(`${name}: ${expected}`, () => {
+      expect(isReadyForMarket(p, DEFAULT_SETTINGS, NOW)).toBe(expected);
+      // the same answer as the status and as the alert
+      expect(resolveStatus(p, DEFAULT_SETTINGS, NOW) === "READY_FOR_MARKET").toBe(expected);
+      expect(computeWarnings(p, DEFAULT_SETTINGS, NOW).some((w) => w.type === "MARKET_READY")).toBe(expected);
+    });
+  it("the old test (weight and age only) is wrong for an eligible sow: that is the bug", () => {
+    const sow = pig({ dateOfBirth: day(300), currentWeightKg: 130 });
+    expect(isMarketReady(sow, DEFAULT_SETTINGS, NOW) && !sow.breedingStock).toBe(true);
+    expect(isReadyForMarket(sow, DEFAULT_SETTINGS, NOW)).toBe(false);
   });
 });
 
