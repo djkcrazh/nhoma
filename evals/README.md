@@ -169,6 +169,56 @@ ollama pull qwen3.5:4b                                                   # once 
 2. Weight columns with `(lbs)` in the header were sometimes dropped.
 3. A decoy "birth weight"-style column was occasionally mapped as the pig's weight.
 
+## Phase 4: class columns (`classed` files, `*-classes*.md` results)
+
+The three arms were extended to the class columns (`ageClassification`, `genderClassification`, `classification`) and
+a `classWords` list (word -> one of the eight classes). Protocol followed: tuned on dev only, ONE prompt revision
+(`qwen-dev-classes-v1.md` = first prompt, `qwen-dev-classes.md` = revised), then the test split ONCE
+(`qwen-test-classes.md`, `hybrid-test-classes.md`). `*-old106.md` = the same runs restricted to the 106 files that existed before
+(`--categories ghana,stress,inject`), the fair comparison with the Phase 3 results. `baseline-*`, `oracle-all` and `empty-all`
+were re-run on all 130 files (the old ones are in git history). The prompt defines the classes but contains none of the
+farm words used by the corpus (a test checks it). The corpus has 130 files: dev 86, test 44 (8 classed files in test).
+
+**The 106 older files did not regress** (before = Phase 3 saved results; after = same files, new prompt, cached answers re-graded):
+
+| split | arm | columns right | silent-mistake files | perfect, human fixes only what is flagged | actions/file, diligent human |
+|---|---|---|---|---|---|
+| dev (70) | baseline | 60% -> 60% | 56% -> 56% | 44% -> 44% | 3.7 -> 3.7 |
+| dev (70) | qwen | 96% -> 98% | 28% -> 15% | 72% -> 85% | 1.3 -> 1.2 |
+| dev (70) | hybrid | 99% -> 99% | 13% -> 6% | 87% -> 94% | 1.1 -> 1.0 |
+| test (36) | baseline | 59% -> 59% | 57% -> 57% | 43% -> 43% | 3.9 -> 3.9 |
+| test (36) | qwen | 99% -> 100% | 11% -> 3% | 89% -> 97% | 1.2 -> 1.1 |
+| test (36) | hybrid | 99% -> 100% | 9% -> 3% | 91% -> 97% | 1.1 -> 1.1 |
+
+**The class columns** (section 10 of each report). Small samples: dev has 16 classed files and 21 class columns, test 8 files and 9 columns.
+A percentage here moves 5-10 points per column.
+
+| | split | class columns right | of which UNSEEN headers | classed files with a silent mistake | classed files perfect (flagged-only human) | actions/file (diligent) |
+|---|---|---|---|---|---|---|
+| baseline | dev | 71% | 40% (value detection) | 88% | 19% | 5.4 |
+| qwen, first prompt | dev | 57% | 30% | 69% | 50% | 2.7 |
+| qwen, revised prompt (final) | dev | 48% | 30% | 75% | 38% | 2.8 |
+| hybrid (final prompt) | dev | 71% | 40% | 50% | 69% | 2.1 |
+| baseline | **test** | 78% | 0% (2 columns) | 62% | 38% | 3.9 |
+| qwen | **test** | 67% | 50% (2) | 50% | 50% | 2.2 |
+| hybrid | **test** | 89% | 50% (2) | 25% | 75% | 1.5 |
+
+Findings (read the caveats first):
+1. **The 4b model is weak on class columns.** The revision made it slightly worse on dev (57% -> 48%); with only one allowed
+   revision it stayed. Main failure: a column of Sow/Boar/Gilt/Barrow under a header such as "Sow/Boar Class" or "Sex Type" is
+   mapped to `sex` (when the file has no Sex column), and a mixed Class/Category column is mapped as an age column.
+2. **The hybrid is the best arm** (the baseline's header and value rules, the model for the rest): 89% on test, 25% of classed
+   files with a silent mistake. It is not clearly better than the baseline on class columns on dev (71% = 71%): the baseline
+   already finds taught headers and value-detects some unseen ones; the model mostly adds the farm-word table.
+3. **Contradicting birth dates**: whenever a proposal found the age column, the app warned (dev: qwen 4 of 4, hybrid 4 of 4, baseline 2 of 4).
+   **The test split has no contradicting file** (the plan puts all 4 in dev by hash), so that row is `n/a` on test.
+4. The oracle is 100% on all 130 files.
+
+Caveats: the header pools, the 40% unseen share, the cutoff sets, the farm words (`Sucker`, `Porker`, `Baconer`, `Weanling`, `Maiden`,
+`Stud`, `Stag`), the 15% contradiction rate and the plan are my guesses; the baseline's "unseen" class headers are partly rescued by
+value detection, so SEEN/UNSEEN is not "taught/not taught" for class columns the way it is for the others. Model runs took 30 s per
+file on average here (the machine was shared), against 13 s measured earlier.
+
 ## Next
 
 - Phase 4, the verify loop: add free checks that send the model back with a specific complaint. First candidate: an
