@@ -41,6 +41,7 @@ import re
 from dataclasses import asdict, dataclass
 
 from .classes import AGE_CLASSES, AgeCutoffs
+from .narrative import check_narrative  # noqa: F401  (re-exported: the findings tests use it)
 
 TOLERANCE_PIGS = 1
 TOLERANCE_FRACTION = 0.02
@@ -377,37 +378,3 @@ def compare(
         else:
             findings = [make_finding("nothing_to_compare", ("file_value_wrong", "file_omits_group"))]
     return findings
-
-
-# --------------------------------------------------------------------------------------------------
-# Local fallback for Agent B's `nhoma_evals.narrative.check_narrative` (same signature).
-# SWAP THIS FOR B'S when both branches are merged: `from .narrative import check_narrative`.
-# --------------------------------------------------------------------------------------------------
-
-_DATE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
-_NUMBER = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?")
-
-
-def check_narrative(text: str, allowed_numbers: set[int], allowed_dates: set[datetime.date]) -> list[str]:
-    """Violations in `text`: a date or a number that is not in the allowed sets. Empty list = fine.
-
-    Dates are read in ISO form (2026-12-01) and removed before numbers are read. A number with a
-    decimal part is always a violation (the findings never print one)."""
-    violations: list[str] = []
-    for m in _DATE.finditer(text):
-        try:
-            d = datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-        except ValueError:
-            violations.append(f"invalid date {m.group(0)}")
-            continue
-        if d not in allowed_dates:
-            violations.append(f"date not in the inputs: {m.group(0)}")
-    rest = _DATE.sub(" ", text)
-    for m in _NUMBER.finditer(rest):
-        raw = m.group(0)
-        if "." in raw:
-            violations.append(f"decimal number: {raw}")
-            continue
-        if int(raw.replace(",", "")) not in allowed_numbers:
-            violations.append(f"number not in the inputs: {raw}")
-    return violations

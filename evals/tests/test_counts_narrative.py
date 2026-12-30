@@ -62,3 +62,13 @@ def test_check_narrative_has_the_exact_signature_agent_c_will_import():
     import inspect
     sig = inspect.signature(check_narrative)
     assert list(sig.parameters) == ["text", "allowed_numbers", "allowed_dates"]
+
+
+def test_iso_dates_are_dates_not_loose_numbers():
+    import datetime
+    from nhoma_evals.narrative import check_narrative
+    D = datetime.date
+    assert check_narrative("The file says 12 on 2026-11-24.", {12}, {D(2026, 11, 24)}) == []
+    bad = check_narrative("The file says 12 on 2026-11-25.", {12}, {D(2026, 11, 24)})
+    assert len(bad) == 1 and "2026-11-25" in bad[0]
+    assert check_narrative("on 2026-02-31", set(), {D(2026, 2, 28)}) != []      # not a real date: never allowed

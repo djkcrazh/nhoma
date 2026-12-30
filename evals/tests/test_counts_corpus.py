@@ -95,10 +95,12 @@ def test_committed_corpus_is_current():
         assert json.loads(json.dumps(mine.truth)) == disk.truth, mine.id
 
 
-def test_routing_set_has_the_106_pig_files_untouched_plus_the_counts_files():
+def test_routing_set_has_every_per_pig_file_untouched_plus_the_counts_files():
     items = routing_items()
     by = Counter((i.source, i.route) for i in items)
-    assert by == {("pig_corpus", "pig_records"): 106, ("counts", "herd_counts"): 40, ("lookalike", "pig_records"): 3,
+    n_pig_files = len(list((DEFAULT_DIR.parent / "corpus" / "cases").glob("*.truth.json")))   # 106, plus the 24 classed files once PR A is in
+    assert n_pig_files >= 106
+    assert by == {("pig_corpus", "pig_records"): n_pig_files, ("counts", "herd_counts"): 40, ("lookalike", "pig_records"): 3,
                   ("lookalike", "herd_counts"): 3, ("negative", "unsure"): 10}
     first = next(i for i in items if i.id == "ghana-001")
     assert first.data == (DEFAULT_DIR.parent / "corpus" / "cases" / "ghana-001.csv").read_bytes()

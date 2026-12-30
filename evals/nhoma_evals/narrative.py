@@ -57,6 +57,9 @@ _WRITTEN_DATE = re.compile(
     rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+({_MONTH_RE})\.?,?\s+(\d{{4}})\b|\b({_MONTH_RE})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?,?\s+(\d{{4}})\b", re.I)
 
 
+_ISO_DATE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+
+
 def _dates_in_text(text: str) -> tuple[list[tuple[int, int, set[datetime.date]]], str]:
     """(span, possible dates) of every date written in the text, and the text with those spans blanked out."""
     found: list[tuple[int, int, set[datetime.date]]] = []
@@ -65,6 +68,11 @@ def _dates_in_text(text: str) -> tuple[list[tuple[int, int, set[datetime.date]]]
         try:
             found.append((m.start(), m.end(), {datetime.date(int(y), MONTHS[mon.lower().rstrip(".")], int(d))}))
         except (ValueError, KeyError):
+            found.append((m.start(), m.end(), set()))
+    for m in _ISO_DATE.finditer(text):                              # 2026-11-24, the form the herd comparison findings use
+        try:
+            found.append((m.start(), m.end(), {datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))}))
+        except ValueError:
             found.append((m.start(), m.end(), set()))
     for f in find_dates(text):
         if any(s <= f.start < e for s, e, _ in found):

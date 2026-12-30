@@ -32,14 +32,15 @@ def test_always_pig_scores_badly_and_the_worst_error_is_reported_on_its_own():
     assert len(S["worst"]) == 43 and S["pigs_lost"] == []
     report = format_report("always_pig", "all", res)
     assert "herd_counts routed as pig_records" in report and "**43** of 43" in report
-    assert S["correct"] / len(ITEMS) < 0.7
+    # it is right on exactly the files that really are pig lists, and wrong on every counts table
+    assert S["correct"] == sum(i.route == "pig_records" for i in ITEMS) < len(ITEMS)
 
 
 def test_rules_never_lose_a_pig_list_and_never_import_a_counts_table_as_pigs():
     res, _ = run(Rules())
     S = summarize(res)
     assert S["worst"] == [] and S["pigs_lost"] == []
-    assert Counter(r.route for r in res if r.source == "pig_corpus") == {"pig_records": 106}
+    assert set(r.route for r in res if r.source == "pig_corpus") == {"pig_records"}
 
 
 def test_rules_read_the_weekly_report_tier_exactly():
