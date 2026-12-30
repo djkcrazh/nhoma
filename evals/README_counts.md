@@ -63,10 +63,10 @@ not collide. Once both are merged, make `counts_classes.py` import from `classes
   a Totals figure that is not the sum (4), a "weekly" period of 5, 7, 8 or 13 days instead of 7 (1). The closing and period kinds only
   appear in layouts that have the columns to detect them (the generator makes sure).
 - **No date at all: 4 files** (A15 prints `PERIOD:` with nothing after it; B08; C01; C07). The expected answer is "needs a person".
-- Day/month: 21 of the 40 use a day/month-ambiguous style. The truth is read with the farm's real order (one tier A and one tier B/C file are month-first).
+- Day/month: 20 of the 40 use a day/month-ambiguous style. The truth is read with the farm real order (two files are month-first: count-a-13, count-c-06).
 - Other assumptions, all mine: farm names (20 Ghanaian-sounding names, two with an en dash or curly apostrophe so a wrong encoding really breaks
-  them), class sizes, the flow numbers (births, moves, deaths, sales), 7 weeks-of-the-year, encodings 50/30/20 utf-8 / utf-8-sig / cp1252,
-  delimiters 80% comma / 15% semicolon / 5% tab. Tune them when real files arrive.
+  them), class sizes, the flow numbers (births, moves, deaths, sales), weeks of Sept 2025 to June 2026; I aimed at 50/30/20 utf-8 / utf-8-sig / cp1252 and got 18/13/9 files,
+  delimiters aimed at 80% comma, 15% semicolon, 5% tab (got 33/6/1 files). Tune them when real files arrive.
 - **Split (hash, as in the existing corpus):** the 40 files are 29 dev / 11 test; tier B has only 2 files in test. That is small.
 - `Transfer +/-` is never interpreted. The check closing = opening + plus - minus - deaths - sales is only a report-family check; a
   mismatch is shown to a person, never "fixed". The as-of snapshot uses CLOSING only.
@@ -136,4 +136,82 @@ signature cannot carry, so it lives in `check_narrative_classes(text, class_coun
 Rules were written while looking at the whole corpus (I checked all 162 files before any split discipline), so the rules numbers on
 test are NOT blind. The model arms follow the protocol: first prompt run on dev, at most one revision, test once.
 
-RESULTS_PLACEHOLDER
+## Results
+
+Full reports: `results/counts-<arm>-<split>.md` (`counts-qwen-dev-v1.md` is the first run on dev, `-v2` the revised one).
+Sanity arms on all 162 files: **oracle 100%** on every measure; **always_pig 67%** route-correct with **43 of 43 counts tables sent to
+pig_records** (the worst error) and 0 of 10 hard negatives sent to `unsure`.
+
+**The one revision (tuned on dev only).** The first dev run of `qwen` (v1) was 96% route-correct but its layouts were often wrong in
+the same ways: `date_col` pointed at a count column and the flow columns (in/out/deaths/sales) were mixed up, so 14 of 20 reported
+inconsistencies were false (precision 30%), and two good files became `unsure`. The prompt was NOT changed, so no new model run was
+needed. The revision is in code (`normalise_layout`, `verify`): a `date_col` must hold dates, a measure column named by a header word
+(Closing, Sold, Deaths...) takes that role, and a `herd_counts` claim needs >= 3 readable classes (was 2). The v2 numbers re-score the SAME model answers.
+
+### Routing, all kinds of file (dev = 113 files, test = 49 files)
+
+| arm | split | route correct | counts table sent to pig_records (worst) | pig list sent to herd_counts | hard negatives sent to `unsure` | good files sent to `unsure` |
+|---|---|---|---|---|---|---|
+| rules | dev | 99% (112/113) | 0 of 32 | 0 of 72 | 8 of 9 (missed: neg-10 pen inventory) | 0 |
+| rules | test | 100% (49/49) | 0 of 11 | 0 of 37 | 1 of 1 | 0 |
+| qwen v1 | dev | 96% (109/113) | 0 of 32 | 0 of 72 | 7 of 9 | 2 |
+| qwen v2 | dev | 99% (112/113) | 0 of 32 | 0 of 72 | 8 of 9 (missed: neg-10) | 0 |
+| **qwen v2** | **test** | 98% (48/49) | 0 of 11 | 0 of 37 | **0 of 1 (neg-03)** | 0 |
+| hybrid | dev | 99% (112/113) | 0 of 32 | 0 of 72 | 8 of 9 (missed: neg-10) | 0 |
+| **hybrid** | **test** | 98% (48/49) | 0 of 11 | 0 of 37 | **0 of 1 (neg-03)** | 0 |
+
+### Reading the counts table (files that really are counts tables: dev 32, test 11; every class exactly right)
+
+| arm | split | tier A (exact weekly report) | tier B | tier C | look-alikes | all | farm name | as-of date | silent wrong counts |
+|---|---|---|---|---|---|---|---|---|---|
+| rules | dev | 100% (12/12) | 40% (4/10) | 71% (5/7) | 100% (3/3) | 75% (24/32) | 100% | 100% | 0 (all 8 wrong reads carry a `problems` note) |
+| rules | test | 100% (4/4) | 0% (0/2) | 100% (5/5) | n/a | 82% (9/11) | 100% | 100% | 0 |
+| qwen v2 | dev | 100% (12/12) | 90% (9/10) | 100% (7/7) | 100% (3/3) | 97% (31/32) | 97% | 100% | 1 (count-b-01) |
+| qwen v2 | test | 100% (4/4) | 100% (2/2) | 100% (5/5) | n/a | 100% (11/11) | 91% (10/11) | 100% | 0 |
+| hybrid | dev | 100% (12/12) | 90% (9/10) | 100% (7/7) | 100% (3/3) | 97% (31/32) | 100% | 100% | 1 (count-b-01) |
+| hybrid | test | 100% (4/4) | 100% (2/2) | 100% (5/5) | n/a | 100% (11/11) | 100% | 100% | 0 |
+
+- **The rules read the weekly-report tier exactly: 16 of 16 files (dev 12, test 4): every class, farm name, date and issue.** They fail tiers B/C only
+  on rows named with words the word table lacks (Suckers, Baconers...), and say so (confidence 0.5 and a note); none of those errors is silent.
+- Dates: 100% right after the simulated person confirmed the day/month order, for every arm. The person had to confirm 15 dates on dev and 6 on test;
+  none was avoidable (each was an order-sensitive style) and there were 0 silent date errors. The 4 no-date files all correctly came back "needs a person".
+- Inconsistencies (injected: 7 in dev, 1 in test): every arm found all of them. False alarms: rules 0, hybrid 0, qwen v2 1 (qwen v1: 14).
+- The sentence from `build_narrative` passed `check_narrative_full` on every counts file that was read.
+
+### Cost
+
+| arm | split | model calls | files asked | model time | saved vs asking about every file |
+|---|---|---|---|---|---|
+| qwen v2 (same answers as v1) | dev | 113 | 113 of 113 | 3360 s (29.7 s per call) | 0% |
+| qwen v2 | test | 49 | 49 of 49 | 874 s (17.8 s per call) | 0% |
+| hybrid | dev | 17 | 17 of 113 | 449 s | **96 calls saved (85%)** |
+| hybrid | test | 3 | 3 of 49 | 67 s | **46 calls saved (94%)** |
+
+(Seconds per call are noisy: other jobs shared the Ollama server. A cached reply keeps the time of the run that made it.)
+
+### What the results do and do not show (read before quoting any number)
+
+1. **Small samples.** The test split is 49 files: 11 counts tables (4 tier A, 2 tier B, 5 tier C) and **one** hard negative. "100% on test" is 11 of 11.
+   The hash split put 9 of the 10 hard negatives in dev. Look at dev and test together, and at the failures named below.
+2. **My corpus, my words.** I wrote the generator, the labels and the rules' word table. Tier A is the real report with random numbers, so reading it
+   exactly proves the rules read that layout, not other farms'. Tiers B and C are my idea of what farms do. The label words were chosen to be hard for
+   the rules; real farms may use words neither the rules nor the model know.
+3. **The rules were written while looking at all 162 files**, so their test numbers are not blind. Only the model arm followed dev -> one revision -> test once.
+4. **The one real model failure on test: `neg-03`**, a table of codes (`R0,963,BBB,5`). The model invented class labels for the codes (`R0` = piglet, ..., `R8` = piglet again) and
+   the check "code reads >= 3 class counts" passed because the model pointed at real cells. `qwen` and `hybrid` both routed it to `herd_counts`; the rules alone said
+   `unsure`. **A cheap fix exists that I did NOT apply, because I found it on test**: reject a layout where two different labels name the same class (the extractor already notes "two
+   rows name the class"), outside the dated long format. Apply it and re-check on fresh files. Until then a model-routed `herd_counts` deserves a person's look.
+5. `neg-10` (a pen inventory) is read as counts by every arm. Whether it is a hard negative is the owner's call (below).
+6. `count-b-01` (dev): the model labelled "Baconers" as `barrow`; code read the file without a warning. A wrong label from the model cannot be caught by code unless it contradicts the numbers.
+7. The model-written narrative arm (`counts_narrative_arm.py`, `run_counts narrative`) is written but I did **not** run it against the model. The checker itself is unit-tested.
+8. The deterministic sentence always passes its own checker: that is a consistency test, not evidence about a model writing sentences.
+
+## Decisions for the owner
+
+1. Is a **per-pen table** (Pen, Sows, Piglets, Weaners) a counts snapshot or `unsure`? I assumed `unsure`.
+2. Day/month: I followed the importer (any order-sensitive style asks a person, even when the text allows only one order). Say if a date like `19/06/26` should skip the question.
+3. Should a counts file with fewer than 3 recognisable classes always go to a person? (I made 3 the minimum.)
+4. Should the model's `herd_counts` route be accepted alone, or only when the rules or a second check agree? The `neg-03` failure argues for the second.
+5. The class word table: add Suckers/Porkers/Baconers/Fatteners/Nursery pigs? It would make the rules better and the model less necessary; real Ghanaian words should come from real files.
+6. `Transfer +/-`: what do they mean? I only use them in the check closing = opening + in - out - deaths - sales.
+7. Merge `counts_classes.py` with Agent A's `classes.py` once both branches are in.
