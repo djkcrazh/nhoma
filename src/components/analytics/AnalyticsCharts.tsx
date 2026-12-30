@@ -60,7 +60,7 @@ export function AnalyticsCharts({ data }: { data: Data }) {
     <div className="grid gap-4 lg:grid-cols-2">
       <Panel title="Population growth — 12 months" wide>
         <ResponsiveContainer>
-          <AreaChart data={data.growth} margin={{ top: 5, right: 8, left: -18, bottom: 0 }}>
+          <AreaChart data={data.herdSize} margin={{ top: 5, right: 8, left: -18, bottom: 0 }}>
             <defs>
               <linearGradient id="gfill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.24} />

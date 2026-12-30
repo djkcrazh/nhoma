@@ -18,10 +18,15 @@ model Farm {
   // this farm without an invite — distinct from the legacy one-time FarmInvite
   // codes, which only gate the (now unused) old invite-only signup path.
   joinCode  String   @unique
+  // Last litter number handed out on this farm. Farrowing increments it inside its own
+  // transaction (the row lock serialises two farrowings), so a farm's litter numbers are
+  // 1, 2, 3, ... with no repeats. Litter.number is also unique per farm as the backstop.
+  litterSeq Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   users         User[]
+  litters       Litter[]
   pigs          Pig[]
   settings      Setting[]
   breeds        Breed[]
@@ -61,7 +66,7 @@ model Pig {
   farmId           String
   // Optional free-text label (a composed NAME-SIRE-DAM tag, a legacy tag, or empty), at most
   // 128 characters (enforced in validation). Postgres allows many NULLs in the unique index below.
-    tagId            String?
+  tagId            String?
   // Optional friendly name, free text (up to 64 characters). Unique per farm when set; no
   // format is enforced. Farms that want a scheme (A100, B100, ...) get it as an editable
   // suggestion in the Add pig form. Lineage never depends on it: parents are linked by id.
@@ -91,18 +96,18 @@ model Pig {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  farm     Farm  @relation(fields: [farmId], references: [id])
-  mother   Pig?  @relation("Mother", fields: [motherId], references: [id])
-  father   Pig?  @relation("Father", fields: [fatherId], references: [id])
-  childrenOfMother Pig[] @relation("Mother")
-  childrenOfFather Pig[] @relation("Father")
-  litter   Litter? @relation(fields: [litterId], references: [id])
+  farm             Farm    @relation(fields: [farmId], references: [id])
+  mother           Pig?    @relation("Mother", fields: [motherId], references: [id])
+  father           Pig?    @relation("Father", fields: [fatherId], references: [id])
+  childrenOfMother Pig[]   @relation("Mother")
+  childrenOfFather Pig[]   @relation("Father")
+  litter           Litter? @relation(fields: [litterId], references: [id])
 
-  weightRecords WeightRecord[]
-  breedingsAsSow  Breeding[] @relation("Sow")
-  breedingsAsBoar Breeding[] @relation("Boar")
-  notes         Note[]
-  notifications Notification[]
+  weightRecords   WeightRecord[]
+  breedingsAsSow  Breeding[]     @relation("Sow")
+  breedingsAsBoar Breeding[]     @relation("Boar")
+  notes           Note[]
+  notifications   Notification[]
 
   @@unique([farmId, tagId])
   @@unique([farmId, nameKey])
@@ -112,6 +117,7 @@ model Pig {
   @@index([farmId, breed])
   @@index([motherId])
   @@index([fatherId])
+  @@index([litterId])
 }
 
 model WeightRecord {
@@ -131,37 +137,52 @@ model WeightRecord {
 }
 
 model Breeding {
-  id           String   @id @default(cuid())
-  farmId       String
-  sowId        String
-  boarId       String?
-  crossingDate DateTime
-  status       String   @default("ACTIVE") // ACTIVE | FARROWED | FAILED | ABORTED
+  id                        String   @id @default(cuid())
+  farmId                    String
+  sowId                     String
+  boarId                    String?
+  crossingDate              DateTime
+  status                    String   @default("ACTIVE") // ACTIVE | FARROWED | FAILED | ABORTED
   // Set only when the pair was too closely related (shared ancestor within 4 steps in total)
   // and the person chose to go ahead anyway. See src/lib/domain/relatedness.ts.
   relatednessOverrideReason String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  // Set only when the sow was below the breeding age or weight (see isBreedingEligible in
+  // src/lib/domain/compute.ts) and a person chose to go ahead anyway. Same rule as above: an
+  // override is a person's decision, never an agent's.
+  eligibilityOverrideReason String?
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
 
   sow    Pig     @relation("Sow", fields: [sowId], references: [id])
   boar   Pig?    @relation("Boar", fields: [boarId], references: [id])
   litter Litter?
 
+  // NOT EXPRESSIBLE HERE: a partial unique index, "Breeding_sowId_active_key" ON ("sowId")
+  // WHERE status = 'ACTIVE' (see the 20261229120000 migration). A sow can never have two active
+  // pregnancies, whatever races. Catch Prisma error P2002 on create and report it plainly.
   @@index([farmId, status])
   @@index([sowId])
+  @@index([boarId])
 }
 
 model Litter {
   id         String   @id @default(cuid())
   farmId     String
+  // The litter's number on this farm (shown as L-0012). Allocated from Farm.litterSeq at
+  // farrowing; unique per farm. `id` is the real identity: nothing links by number.
+  number     Int
   breedingId String   @unique
   farrowedAt DateTime
   bornAlive  Int
   stillborn  Int      @default(0)
   createdAt  DateTime @default(now())
 
+  farm     Farm     @relation(fields: [farmId], references: [id])
   breeding Breeding @relation(fields: [breedingId], references: [id])
   piglets  Pig[]
+
+  @@unique([farmId, number])
+  @@index([farmId, farrowedAt])
 }
 
 model Setting {
@@ -214,13 +235,13 @@ model Notification {
 }
 
 model FarmInvite {
-  id            String    @id @default(cuid())
-  code          String    @unique
-  note          String?
-  usedByFarmId  String?
-  usedAt        DateTime?
-  expiresAt     DateTime?
-  createdAt     DateTime  @default(now())
+  id           String    @id @default(cuid())
+  code         String    @unique
+  note         String?
+  usedByFarmId String?
+  usedAt       DateTime?
+  expiresAt    DateTime?
+  createdAt    DateTime  @default(now())
 }
 
 model Note {

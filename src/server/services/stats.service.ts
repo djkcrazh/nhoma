@@ -3,14 +3,30 @@ import { Ctx } from "@/server/auth/auth";
 import { assertCan } from "@/server/auth/permissions";
 import { getSettings } from "./settings.service";
 import { ageDays } from "@/lib/domain/compute";
+import { LATEST_WEIGHT_ORDER } from "./pig.service";
 
-const OPEN = { notIn: ["SOLD", "DEAD", "INACTIVE"] };
+// ONE DEFINITION of "alive on the farm" (the dashboard's Total pigs card, the sparkline, the
+// herd-size chart, the sidebar badge, the breed/weight/age charts all use it):
+//   a pig is alive when it is NOT removed, NOT sold, NOT dead and NOT inactive.
+// INACTIVE pigs stay on the farm record but are not active stock (the Pigs list hides them by
+// default too), so they are not counted. We do not store WHEN a pig went inactive, so for the
+// month-by-month charts an inactive pig is treated as not on the farm in every month. That
+// understates past months slightly if pigs were set inactive recently; it is the one case the
+// history cannot know. The LAST point of the herd series is computed with exactly the card's
+// filter (isAliveNow), so the card and the chart always agree.
+const ALIVE_STATUS = { notIn: ["SOLD", "DEAD", "INACTIVE"] };
+const ALIVE_NOW = { deletedAt: null, soldAt: null, diedAt: null, status: ALIVE_STATUS } as const;
+
+const isAliveNow = (p: { soldAt: Date | null; diedAt: Date | null; status: string }) =>
+  !p.soldAt && !p.diedAt && !["SOLD", "DEAD", "INACTIVE"].includes(p.status);
+
+const utcMonthKey = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 
 /** Cheap counts for the sidebar badges. No permission gate: counts only, and
  *  the layout already requires a signed-in user for the farm. */
 export async function navCounts(farmId: string) {
   const [pigs, pregnant] = await Promise.all([
-    db.pig.count({ where: { farmId, deletedAt: null, status: OPEN } }),
+    db.pig.count({ where: { farmId, ...ALIVE_NOW } }),
     db.pig.count({ where: { farmId, deletedAt: null, status: { in: ["PREGNANT", "READY_TO_FARROW"] } } }),
   ]);
   return { pigs, pregnant };
@@ -20,34 +36,27 @@ export async function dashboardStats(ctx: Ctx) {
   assertCan(ctx.role, "analytics:view");
   const settings = await getSettings(ctx.farmId);
   const farmId = ctx.farmId;
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 
   const [
     total, males, females, piglets, pregnant, readyToFarrow,
-    readyForCrossing, readyForMarket, newThisMonth, openPigs, latestWeights,
+    readyForCrossing, readyForMarket, newThisMonth, openPigs,
   ] = await Promise.all([
-    db.pig.count({ where: { farmId, deletedAt: null, status: OPEN } }),
-    db.pig.count({ where: { farmId, deletedAt: null, sex: "MALE", status: OPEN } }),
-    db.pig.count({ where: { farmId, deletedAt: null, sex: "FEMALE", status: OPEN } }),
+    db.pig.count({ where: { farmId, ...ALIVE_NOW } }),
+    db.pig.count({ where: { farmId, ...ALIVE_NOW, sex: "MALE" } }),
+    db.pig.count({ where: { farmId, ...ALIVE_NOW, sex: "FEMALE" } }),
     db.pig.count({ where: { farmId, deletedAt: null, status: "PIGLET" } }),
     db.pig.count({ where: { farmId, deletedAt: null, status: { in: ["PREGNANT", "READY_TO_FARROW"] } } }),
     db.pig.count({ where: { farmId, deletedAt: null, status: "READY_TO_FARROW" } }),
     db.pig.count({ where: { farmId, deletedAt: null, status: "READY_FOR_CROSSING" } }),
     db.pig.count({ where: { farmId, deletedAt: null, status: "READY_FOR_MARKET" } }),
-    db.pig.count({ where: { farmId, deletedAt: null, createdAt: { gte: monthStart }, status: OPEN } }),
+    db.pig.count({ where: { farmId, ...ALIVE_NOW, createdAt: { gte: monthStart } } }),
     db.pig.findMany({
-      where: { farmId, deletedAt: null, status: OPEN },
-      select: { dateOfBirth: true, weightRecords: { orderBy: { measuredAt: "desc" }, take: 1, select: { weightKg: true } } },
-    }),
-    db.weightRecord.groupBy({
-      by: ["pigId"],
-      where: { farmId },
-      _max: { measuredAt: true },
+      where: { farmId, ...ALIVE_NOW },
+      select: { dateOfBirth: true, weightRecords: { orderBy: LATEST_WEIGHT_ORDER, take: 1, select: { weightKg: true } } },
     }),
   ]);
-  void latestWeights;
 
   const weights = openPigs
     .map((p) => p.weightRecords[0]?.weightKg)
@@ -75,6 +84,16 @@ export async function dashboardStats(ctx: Ctx) {
   };
 }
 
+/**
+ * All the analytics. Months are UTC calendar months (the same days the app stores).
+ *   herdSize / growth: pigs alive at each month end (see the definition at the top). `growth` is
+ *   the same series as `herdSize` (kept under both names for the dashboard sparkline and exports):
+ *   a pig that is sold or dies is no longer counted, so a sale never shows up as growth.
+ *   breedingSuccessRate: farrowed / (farrowed + failed + aborted), where a failed or aborted
+ *   breeding is NOT counted when it was closed because its sow left (sold, died or removed):
+ *   a closure on or after the sow's exit day. Those are reported as `breedingCounts.closedWithSow`.
+ *   (A sow set to inactive cannot be told apart: no date is stored, so that closure still counts as failed.)
+ */
 export async function analyticsData(ctx: Ctx) {
   assertCan(ctx.role, "analytics:view");
   const farmId = ctx.farmId;
@@ -84,10 +103,10 @@ export async function analyticsData(ctx: Ctx) {
     select: {
       breed: true, sex: true, status: true, dateOfBirth: true, createdAt: true,
       soldAt: true, diedAt: true,
-      weightRecords: { orderBy: { measuredAt: "desc" }, take: 1, select: { weightKg: true } },
+      weightRecords: { orderBy: LATEST_WEIGHT_ORDER, take: 1, select: { weightKg: true } },
     },
   });
-  const open = pigs.filter((p) => !["SOLD", "DEAD", "INACTIVE"].includes(p.status));
+  const open = pigs.filter(isAliveNow);
 
   // Breed distribution
   const breedMap = new Map<string, number>();
@@ -117,43 +136,42 @@ export async function analyticsData(ctx: Ctx) {
   }
   const ageDistribution = ageOrder.map((range) => ({ range, count: ageBuckets.get(range) ?? 0 }));
 
-  // Monthly births + population growth (last 12 months, by DOB / created)
-  const months: { key: string; label: string }[] = [];
+  // Last 12 UTC calendar months, oldest first
   const now = new Date();
+  const months: { key: string; label: string; end: Date }[] = [];
   for (let i = 11; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
     months.push({
-      key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
-      label: d.toLocaleString("en", { month: "short" }),
+      key: utcMonthKey(start),
+      label: start.toLocaleString("en", { month: "short", timeZone: "UTC" }),
+      end: new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1) - 1), // last ms of the month
     });
   }
-  const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const monthKey = utcMonthKey;
   const births = months.map((m) => ({
     month: m.label,
     count: pigs.filter((p) => monthKey(p.dateOfBirth) === m.key).length,
   }));
-  const growth = months.map((m) => {
-    const end = new Date(Number(m.key.slice(0, 4)), Number(m.key.slice(5)) , 0, 23, 59, 59);
-    return { month: m.label, count: pigs.filter((p) => p.createdAt <= end).length };
-  });
 
-  // Herd size at each month end: born by then and not yet sold or dead. Uses
-  // date of birth (not createdAt) so a herd imported later still shows its
-  // real history. Unlike `growth`, which counts every pig ever added.
-  const herdSize = months.map((m) => {
-    const end = new Date(Number(m.key.slice(0, 4)), Number(m.key.slice(5)), 0, 23, 59, 59);
+  // Herd size at each month end: born by then and not yet sold or dead (see the top of the file).
+  // Uses date of birth (not createdAt) so a herd imported later still shows its real history.
+  // The LAST month is the card's own filter, so the card and the chart can never disagree.
+  const herdSize = months.map((m, i) => {
+    if (i === months.length - 1) return { month: m.label, count: pigs.filter(isAliveNow).length };
     const alive = (p: (typeof pigs)[number]) =>
-      p.dateOfBirth <= end && !(p.soldAt && p.soldAt <= end) && !(p.diedAt && p.diedAt <= end);
+      p.status !== "INACTIVE" && // an inactive pig is not on the farm in any month (no inactive date is stored)
+      p.dateOfBirth <= m.end && !(p.soldAt && p.soldAt <= m.end) && !(p.diedAt && p.diedAt <= m.end);
     return { month: m.label, count: pigs.filter(alive).length };
   });
+  const growth = herdSize.map((h) => ({ ...h }));
   const sold = months.map((m) => ({
     month: m.label,
     count: pigs.filter((p) => p.soldAt && monthKey(p.soldAt) === m.key).length,
   }));
 
-  // Average weight over time from all weight records (monthly mean)
+  // Average weight over time from all weight records of live (not removed) pigs (monthly mean)
   const allWeights = await db.weightRecord.findMany({
-    where: { farmId },
+    where: { farmId, pig: { deletedAt: null } },
     select: { weightKg: true, measuredAt: true },
   });
   const weightByMonth = new Map<string, number[]>();
@@ -170,17 +188,28 @@ export async function analyticsData(ctx: Ctx) {
     };
   });
 
-  // Breeding success rate
-  const breedings = await db.breeding.groupBy({
-    by: ["status"],
+  // Breeding success rate (see the note above on breedings closed because the sow left)
+  const breedings = await db.breeding.findMany({
     where: { farmId },
-    _count: true,
+    select: {
+      status: true,
+      updatedAt: true,
+      sow: { select: { soldAt: true, diedAt: true, deletedAt: true } },
+    },
   });
-  const bCounts = Object.fromEntries(breedings.map((b) => [b.status, b._count]));
-  const totalClosed = (bCounts.FARROWED ?? 0) + (bCounts.FAILED ?? 0) + (bCounts.ABORTED ?? 0);
-  const breedingSuccessRate = totalClosed
-    ? Math.round(((bCounts.FARROWED ?? 0) / totalClosed) * 100)
-    : null;
+  let active = 0, farrowed = 0, failed = 0, closedWithSow = 0;
+  for (const b of breedings) {
+    if (b.status === "ACTIVE") {
+      if (!b.sow.deletedAt) active++;
+    } else if (b.status === "FARROWED") farrowed++;
+    else {
+      const exitAt = b.sow.soldAt ?? b.sow.diedAt ?? b.sow.deletedAt;
+      if (exitAt && b.updatedAt >= exitAt) closedWithSow++;
+      else failed++;
+    }
+  }
+  const totalClosed = farrowed + failed;
+  const breedingSuccessRate = totalClosed ? Math.round((farrowed / totalClosed) * 100) : null;
 
   const genderRatio = {
     male: open.filter((p) => p.sex === "MALE").length,
@@ -199,11 +228,7 @@ export async function analyticsData(ctx: Ctx) {
     sold,
     avgWeightOverTime,
     breedingSuccessRate,
-    breedingCounts: {
-      active: bCounts.ACTIVE ?? 0,
-      farrowed: bCounts.FARROWED ?? 0,
-      failed: (bCounts.FAILED ?? 0) + (bCounts.ABORTED ?? 0),
-    },
+    breedingCounts: { active, farrowed, failed, closedWithSow },
     genderRatio,
     marketReadyCount,
     totalOpen: open.length,
@@ -219,7 +244,6 @@ export async function exportAnalyticsSummary(ctx: Ctx) {
   for (const w of data.weightDistribution) rows.push({ metric: "Weight distribution (kg)", label: w.range, value: w.count });
   for (const a of data.ageDistribution) rows.push({ metric: "Age distribution", label: a.range, value: a.count });
   for (const m of data.births) rows.push({ metric: "Monthly births", label: m.month, value: m.count });
-  for (const g of data.growth) rows.push({ metric: "Population growth", label: g.month, value: g.count });
   for (const h of data.herdSize) rows.push({ metric: "Herd size", label: h.month, value: h.count });
   for (const m of data.sold) rows.push({ metric: "Pigs sold", label: m.month, value: m.count });
   for (const a of data.avgWeightOverTime) rows.push({ metric: "Avg weight over time (kg)", label: a.month, value: a.avg ?? "" });
@@ -228,6 +252,7 @@ export async function exportAnalyticsSummary(ctx: Ctx) {
   rows.push({ metric: "Breeding outcomes", label: "Active", value: data.breedingCounts.active });
   rows.push({ metric: "Breeding outcomes", label: "Farrowed", value: data.breedingCounts.farrowed });
   rows.push({ metric: "Breeding outcomes", label: "Failed", value: data.breedingCounts.failed });
+  rows.push({ metric: "Breeding outcomes", label: "Closed because the sow left", value: data.breedingCounts.closedWithSow });
   rows.push({ metric: "Summary", label: "Breeding success rate (%)", value: data.breedingSuccessRate ?? "" });
   rows.push({ metric: "Summary", label: "Market ready count", value: data.marketReadyCount });
   rows.push({ metric: "Summary", label: "Total open herd", value: data.totalOpen });

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCtx } from "@/server/auth/auth";
 import { getPigByTag } from "@/server/services/pig.service";
+import { getSettings } from "@/server/services/settings.service";
 import { PigProfile } from "@/components/pigs/PigProfile";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,15 @@ export default async function PigProfilePage({
 }) {
   const { tagId } = await params;
   const ctx = await requireCtx();
-  const pig = await getPigByTag(ctx, decodeURIComponent(tagId));
+  // A malformed escape in the address (%E0%A4%A) makes decodeURIComponent throw: that is a
+  // missing pig, not a crash.
+  let label: string;
+  try {
+    label = decodeURIComponent(tagId);
+  } catch {
+    notFound();
+  }
+  const [pig, settings] = await Promise.all([getPigByTag(ctx, label), getSettings(ctx.farmId)]);
   if (!pig) notFound();
 
   return (
@@ -23,7 +32,7 @@ export default async function PigProfilePage({
         <span className="mx-1.5">/</span>
         <span className="font-tag text-ink-soft">{pig.tagId}</span>
       </nav>
-      <PigProfile pig={pig} isAdmin={ctx.role === "ADMIN"} />
+      <PigProfile pig={pig} isAdmin={ctx.role === "ADMIN"} gestationDays={settings.gestationDays} />
     </div>
   );
 }

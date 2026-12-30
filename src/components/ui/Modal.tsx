@@ -27,6 +27,15 @@ export function Modal({
             wide ? "max-w-3xl" : "max-w-lg"
           } -translate-x-1/2 -translate-y-1/2 overflow-y-auto p-6 fade-up`}
           style={{ boxShadow: "var(--shadow-lg)" }}
+          // Radix listens for Escape on the document before any React handler runs, so a
+          // stopPropagation in the picker comes too late. Instead: when Escape is pressed in an
+          // open combobox (its list is showing) the dialog stays; the combobox closes its list.
+          onEscapeKeyDown={(e) => {
+            const t = e.target as HTMLElement | null;
+            if (t?.getAttribute?.("role") === "combobox" && t.getAttribute("aria-expanded") === "true") {
+              e.preventDefault();
+            }
+          }}
         >
           <div className="mb-4 flex items-start justify-between gap-4">
             <div>

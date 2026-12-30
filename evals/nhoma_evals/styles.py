@@ -33,7 +33,7 @@ LB_PER_KG_FACTOR = 0.45359237  # 1 lb = 0.45359237 kg (same constant the importe
 # So the headers are split in two:
 #   SEEN   = names the baseline's alias list already contains
 #   UNSEEN = realistic names it has NOT been taught
-# A test (tests/test_headers.py) asks the real baseline to confirm each UNSEEN header really is
+# A test (tests/test_bridge_and_headers.py) asks the real baseline to confirm each UNSEEN header really is
 # unrecognised, so this split cannot quietly rot. If you teach the baseline a new alias, that test
 # will tell you to move the header from UNSEEN to SEEN and add a fresh unseen one.
 SEEN_HEADERS: dict[str, list[str]] = {

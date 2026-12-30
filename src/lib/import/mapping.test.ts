@@ -410,3 +410,169 @@ describe("applyMapping", () => {
     expect(rows[0]).toMatchObject({ tagId: "", breed: "", sex: "", dateOfBirth: "" });
   });
 });
+
+// ---- dates: two-digit years, strict ISO, minimum year ----
+import { readDate, readWeight, flagValue, lifecycleOf, DATE_FORMATS, DATE_FIELDS } from "./mapping";
+
+describe("two-digit years", () => {
+  const now = new Date("2026-12-29T12:00:00Z");
+
+  it("reads dd/MM/yy and MM/dd/yy, with dots and dashes too", () => {
+    expect(parseDate("15/01/24", "dd/MM/yy", now)).toBe("2024-01-15");
+    expect(parseDate("01/15/24", "MM/dd/yy", now)).toBe("2024-01-15");
+    expect(parseDate("15.01.24", "dd.MM.yy", now)).toBe("2024-01-15");
+    expect(parseDate("01.15.24", "MM.dd.yy", now)).toBe("2024-01-15");
+    expect(parseDate("15-01-24", "dd-MM-yy", now)).toBe("2024-01-15");
+    expect(parseDate("01-15-24", "MM-dd-yy", now)).toBe("2024-01-15");
+    expect(parseDate("15-01-2024", "dd-MM-yyyy", now)).toBe("2024-01-15");
+  });
+
+  it("pivots: 00-69 are 20xx, 70-99 are 19xx (the 1900s are then refused as before 1990 unless 90-99)", () => {
+    expect(parseDate("01/06/26", "dd/MM/yy", now)).toBe("2026-06-01");
+    expect(parseDate("01/06/05", "dd/MM/yy", now)).toBe("2005-06-01");
+    expect(parseDate("01/06/95", "dd/MM/yy", now)).toBe("1995-06-01");
+    expect(readDate("01/06/75", "dd/MM/yy", now)).toEqual({ ok: false, problem: "beforeMinYear" });
+  });
+
+  it("moves a result in the future back 100 years instead of accepting a pig born next year", () => {
+    expect(readDate("01/06/27", "dd/MM/yy", now)).toEqual({ ok: false, problem: "beforeMinYear" }); // 2027 -> 1927
+    expect(readDate("01/06/69", "dd/MM/yy", now)).toEqual({ ok: false, problem: "beforeMinYear" });
+    expect(parseDate("29/12/26", "dd/MM/yy", now)).toBe("2026-12-29"); // today is fine
+  });
+
+  it("is day/month ambiguous exactly like the four-digit formats, so a person must confirm", () => {
+    expect(dateOrderAlternative("dd/MM/yy")).toBe("MM/dd/yy");
+    expect(dateOrderAlternative("MM-dd-yy")).toBe("dd-MM-yy");
+    expect(dateOrderAlternative("dd-MM-yyyy")).toBe("MM-dd-yyyy");
+    for (const f of ["dd/MM/yy", "MM/dd/yy", "dd.MM.yy", "dd-MM-yy"] as const) {
+      const m: ImportMapping = { ...defaultMapping(), transforms: { ...defaultMapping().transforms, dateFormat: f } };
+      expect(needsDateOrderConfirmation(m)).toBe(true);
+      expect(needsDateOrderConfirmation({ ...m, transforms: { ...m.transforms, dateFormatConfirmed: true } })).toBe(false);
+    }
+  });
+
+  it("every format has an entry (the mapping screen lists them)", () => {
+    for (const f of DATE_FORMATS) expect(parseDate("x", f, now)).toBeNull();
+  });
+});
+
+describe("strict ISO dates and the earliest year", () => {
+  it("accepts a day, optionally followed by T or a space and a valid time", () => {
+    for (const ok of ["2024-01-15", "2024-1-5", "2024-01-15T10:30", "2024-01-15 10:30:45", "2024-01-15T10:30:45.123Z", "2024-01-15T10:30:45+02:00"])
+      expect(parseDate(ok, "iso")).toMatch(/^2024-01-(15|05)$/);
+  });
+
+  it("rejects trailing junk and impossible times", () => {
+    for (const bad of ["2024-01-15 anything", "2024-01-15T", "2024-01-15T25:00", "2024-01-15 10:61", "2024-01-15x", "2024-01-15 10:30 PM", "2024-02-30"])
+      expect(parseDate(bad, "iso")).toBeNull();
+  });
+
+  it("refuses years before 1990 in every format and says why", () => {
+    expect(readDate("1989-12-31", "iso")).toEqual({ ok: false, problem: "beforeMinYear" });
+    expect(readDate("01/01/1924", "dd/MM/yyyy")).toEqual({ ok: false, problem: "beforeMinYear" });
+    expect(parseDate("1990-01-01", "iso")).toBe("1990-01-01");
+    const rows = applyMapping([{ tagId: "A", breed: "x", sex: "F", dateOfBirth: "1924-01-01" }], defaultMapping());
+    expect(rows.issues[0][0].message).toMatch(/before 1990/);
+  });
+});
+
+describe("weights: clear messages", () => {
+  const msg = (cell: string, over: Partial<ImportMapping["transforms"]> = {}) =>
+    applyMapping([{ weightKg: cell }], { ...defaultMapping(), transforms: { ...defaultMapping().transforms, ...over } }).issues[0].find((i) => i.field === "weightKg")?.message;
+
+  it("0.004 kg is 'too small', not 'must be positive'", () => {
+    expect(msg("0.004")).toMatch(/too small/);
+    expect(readWeight("0.004", "kg")).toEqual({ ok: false, problem: "tooSmall" });
+  });
+
+  it("rejects negative, zero and huge weights with their own wording", () => {
+    expect(msg("-5")).toMatch(/negative/);
+    expect(msg("-5 kg")).toMatch(/negative/);
+    expect(msg("0")).toMatch(/zero/);
+    expect(msg("5000")).toMatch(/too large.*2000/);
+    expect(msg("abc")).toMatch(/is not a weight/);
+  });
+
+  it("a pound value that is too light in kilograms is too small", () => {
+    expect(readWeight("0.1 lb", "kg")).toEqual({ ok: false, problem: "tooSmall" });
+    expect(readWeight("100 lb", "kg")).toEqual({ ok: true, kg: "45.36" });
+  });
+
+  it("still accepts ordinary weights", () => {
+    expect(msg("12.5")).toBeUndefined();
+    expect(msg("180,5", { numberFormat: "eu" })).toBeUndefined();
+  });
+});
+
+describe("castrated placeholders", () => {
+  const cast = (value: string, sex = "M") =>
+    applyMapping([{ sex, castrated: value }], defaultMapping());
+
+  it("treats blank, n/a and - as 'not stated' instead of failing the row", () => {
+    for (const v of ["", "n/a", "N/A", "na", "-", "--"]) {
+      const r = cast(v);
+      expect(r.issues[0].filter((i) => i.field === "castrated")).toEqual([]);
+      expect(r.rows[0].castrated).toBe("");
+    }
+  });
+
+  it("still complains about a word that is neither yes nor no", () => {
+    expect(cast("maybe").issues[0][0].message).toMatch(/is not yes or no/);
+    expect(cast("?").issues[0][0].message).toMatch(/is not yes or no/);
+  });
+});
+
+describe("the optional lifecycle columns", () => {
+  const map = (fields: Record<string, string>): ImportMapping => ({
+    ...defaultMapping(),
+    fields: { ...defaultMapping().fields, ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, { source: v }])) },
+  });
+
+  it("reads name, status, sold and died dates and the two flags", () => {
+    const m = map({ name: "name", status: "status", soldAt: "soldAt", diedAt: "diedAt", breedingStock: "breedingStock", readyForCrossing: "readyForCrossing" });
+    const { rows, issues } = applyMapping(
+      [{ tagId: "A", name: "Rex", status: "Sold", soldAt: "2025-03-04", diedAt: "n/a", breedingStock: "yes", readyForCrossing: "no" }],
+      m,
+    );
+    expect(issues[0]).toEqual([]);
+    expect(rows[0]).toMatchObject({ name: "Rex", status: "SOLD", soldAt: "2025-03-04", diedAt: "", breedingStock: "yes", readyForCrossing: "no" });
+  });
+
+  it("explains an unknown status or flag", () => {
+    const m = map({ status: "status", breedingStock: "bs", soldAt: "soldAt" });
+    const { issues } = applyMapping([{ status: "Retired", bs: "perhaps", soldAt: "tomorrow" }], m);
+    expect(issues[0].map((i) => i.field).sort()).toEqual(["breedingStock", "soldAt", "status"]);
+    expect(issues[0].find((i) => i.field === "status")!.message).toMatch(/not a status/);
+  });
+
+  it("status words: Nhoma's own statuses, other languages", () => {
+    expect(lifecycleOf("READY_FOR_MARKET")).toBe("ACTIVE");
+    expect(lifecycleOf("Ready for crossing")).toBe("ACTIVE");
+    expect(lifecycleOf("SOLD")).toBe("SOLD");
+    expect(lifecycleOf("vendu")).toBe("SOLD");
+    expect(lifecycleOf("Dead")).toBe("DEAD");
+    expect(lifecycleOf("INACTIVE")).toBe("INACTIVE");
+    expect(lifecycleOf("gone")).toBeUndefined();
+    expect(flagValue("Oui")).toBe(true);
+    expect(flagValue("N")).toBe(false);
+    expect(flagValue("x")).toBeUndefined();
+  });
+
+  it("the sold and died dates are read in the same (confirmable) date format", () => {
+    const m = { ...map({ soldAt: "soldAt" }), transforms: { ...defaultMapping().transforms, dateFormat: "dd/MM/yyyy" as const } };
+    expect(DATE_FIELDS).toContain("soldAt");
+    // even with no birth-date column, a mapped sold date in an ambiguous format needs a person's confirmation
+    expect(needsDateOrderConfirmation({ ...m, fields: { ...m.fields, dateOfBirth: { source: null } } })).toBe(true);
+  });
+
+  it("the default mapping stays the original nine columns", () => {
+    expect(Object.keys(defaultMapping().fields)).toEqual(["tagId", "breed", "sex", "dateOfBirth", "weightKg", "motherTagId", "fatherTagId", "castrated", "notes"]);
+  });
+
+  it("takes the formula-guard apostrophe off a cell our export wrote", () => {
+    expect(readCell({ a: "'=SUM(1)" }, "a")).toBe("=SUM(1)");
+    expect(readCell({ a: "'+1" }, "a")).toBe("+1");
+    expect(readCell({ a: "'normal" }, "a")).toBe("'normal");
+    expect(readCell({ a: "O'Brien" }, "a")).toBe("O'Brien");
+  });
+});

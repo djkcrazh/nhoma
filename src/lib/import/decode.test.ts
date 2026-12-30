@@ -138,3 +138,27 @@ describe("decodeCsvBytes", () => {
     });
   });
 });
+
+describe("UTF-16 without a byte-order mark", () => {
+  const utf16le = (s: string) => Uint8Array.from(Buffer.from(s, "utf16le"));
+  const utf16be = (s: string) => Uint8Array.from(Buffer.from(s, "utf16le").swap16());
+  const csv = "tagId,breed,sex\nPIG-1,Duroc,F\nPIG-2,Landrace,M\n";
+
+  it("decodes little-endian UTF-16 instead of returning text full of NUL characters", () => {
+    const d = decodeCsvBytes(utf16le(csv));
+    expect(d.encoding).toBe("utf-16le");
+    expect(d.text).toBe(csv);
+    expect(d.text).not.toContain("\u0000");
+  });
+
+  it("decodes big-endian UTF-16", () => {
+    const d = decodeCsvBytes(utf16be(csv));
+    expect(d.encoding).toBe("utf-16be");
+    expect(d.text).toBe(csv);
+  });
+
+  it("does not mistake UTF-8 or Windows text for UTF-16", () => {
+    expect(decodeCsvBytes(utf8(csv)).encoding).toBe("utf-8");
+    expect(decodeCsvBytes(latin1("tagId,sexe\nA,Mâle\n")).encoding).toBe("windows-1252");
+  });
+});

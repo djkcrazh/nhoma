@@ -56,11 +56,12 @@ export function handleGaps(points: Point[]): Point[] {
 }
 
 /** Build every metric's 12-month series on the server; the client only slices. */
-export function buildAllSeries(a: Analytics, currentHerdSize: number): Record<MetricKey, Point[]> {
+export function buildAllSeries(a: Analytics, _currentHerdSize?: number): Record<MetricKey, Point[]> {
+  void _currentHerdSize; // kept so existing callers compile; it is no longer used (see below)
+  // One definition of "alive on the farm" (see stats.service.ts): the server computes the LAST
+  // point of herdSize with the exact filter of the dashboard's Total pigs card, so nothing is
+  // overwritten here and a chart can never show a different number than the card.
   const herd: Point[] = a.herdSize.map((h) => ({ month: h.month, value: h.count }));
-  // The last point is "now": pin it to the dashboard's own total so the chart
-  // headline can never disagree with the stat card beside it.
-  if (herd.length) herd[herd.length - 1] = { ...herd[herd.length - 1], value: currentHerdSize };
 
   return {
     herd,

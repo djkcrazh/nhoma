@@ -27,7 +27,9 @@
 // `import { a, b } from "x"` = Python's `from x import a, b`.
 // "zod" is a validation library. Python equivalent: `pydantic`.
 import { z } from "zod";
-import { IMPORT_COLUMNS, type ImportColumn } from "./columns";
+import { CORE_IMPORT_COLUMNS, MIN_IMPORT_YEAR, type ImportColumn } from "./columns";
+// The pig form's own weight limits: an imported weight is held to the same ones.
+import { MAX_WEIGHT_KG, MIN_WEIGHT_KG } from "@/lib/validations/pig";
 // `import type { ... }` means "I only need this for type checking; don't load it at runtime".
 // (Python: `if TYPE_CHECKING: from .validate import ImportRow`.)
 import type { ImportRow } from "./validate";
@@ -52,6 +54,14 @@ export const DATE_FORMATS = [
   "MM/dd/yyyy",
   "dd.MM.yyyy",
   "MM.dd.yyyy",
+  "dd-MM-yyyy",
+  "MM-dd-yyyy",
+  "dd/MM/yy",
+  "MM/dd/yy",
+  "dd.MM.yy",
+  "MM.dd.yy",
+  "dd-MM-yy",
+  "MM-dd-yy",
   "yyyy/MM/dd",
   "yyyy年M月d日",
 ] as const;
@@ -71,6 +81,10 @@ export type NumberFormat = (typeof NUMBER_FORMATS)[number];
 const DATE_ORDER_PAIRS: readonly (readonly [DateFormat, DateFormat])[] = [
   ["dd/MM/yyyy", "MM/dd/yyyy"],
   ["dd.MM.yyyy", "MM.dd.yyyy"],
+  ["dd-MM-yyyy", "MM-dd-yyyy"],
+  ["dd/MM/yy", "MM/dd/yy"],
+  ["dd.MM.yy", "MM.dd.yy"],
+  ["dd-MM-yy", "MM-dd-yy"],
 ];
 
 /** The same format with day and month swapped, or null when the order is not in doubt (ISO, year-first, CJK). */
@@ -132,6 +146,13 @@ export const importMappingSchema = z.strictObject({
     fatherTagId: fieldSchema.optional(),
     castrated: fieldSchema.optional(),
     notes: fieldSchema.optional(),
+    // Optional columns that let a herd exported from Nhoma come back whole (see columns.ts).
+    name: fieldSchema.optional(),
+    status: fieldSchema.optional(),
+    soldAt: fieldSchema.optional(),
+    diedAt: fieldSchema.optional(),
+    breedingStock: fieldSchema.optional(),
+    readyForCrossing: fieldSchema.optional(),
   }),
   // How to translate the VALUES in those columns.
   transforms: z.strictObject({
@@ -175,7 +196,8 @@ export function defaultMapping(): ImportMapping {
     version: 1,
     // Object.fromEntries(list of [key, value]) = Python's dict(list_of_pairs).
     // `IMPORT_COLUMNS.map((c) => [c, {source: c}])` = `[(c, {"source": c}) for c in IMPORT_COLUMNS]`.
-    fields: Object.fromEntries(IMPORT_COLUMNS.map((c) => [c, { source: c }])),
+    // Only the original nine: the optional columns (name, status, ...) are matched by header.
+    fields: Object.fromEntries(CORE_IMPORT_COLUMNS.map((c) => [c, { source: c }])),
     transforms: {
       sexValues: {},
       dateFormat: "iso",
@@ -206,8 +228,12 @@ export function defaultMapping(): ImportMapping {
 export function needsDateOrderConfirmation(mapping: ImportMapping): boolean {
   // applyMapping reads a date from the column OR, when the cell is missing or blank, from the field's
   // default, so a default-only date is read in the same ambiguous format and needs the same confirmation.
-  return hasValueSource(mapping.fields.dateOfBirth) && isDateOrderSensitive(mapping.transforms.dateFormat) && !mapping.transforms.dateFormatConfirmed;
+  // The sold and died dates are read in the same format, so they need the same confirmation.
+  return DATE_FIELDS.some((f) => hasValueSource(mapping.fields[f])) && isDateOrderSensitive(mapping.transforms.dateFormat) && !mapping.transforms.dateFormatConfirmed;
 }
+
+/** The columns that hold a calendar date. All are read with the one `dateFormat` of the mapping. */
+export const DATE_FIELDS = ["dateOfBirth", "soldAt", "diedAt"] as const satisfies readonly ImportColumn[];
 
 /**
  * True when weights are mapped, at least one value reads differently under the
@@ -234,44 +260,89 @@ export function needsNumberFormatConfirmation(mapping: ImportMapping, records: R
 // Note the two entries "dd/MM/yyyy" and "MM/dd/yyyy" have the SAME regex but a different order:
 // that is the entire day-vs-month ambiguity in code form.
 // `Record<DateFormat, {...}>` = `dict[DateFormat, {...}]`.
-const DATE_SHAPES: Record<DateFormat, { re: RegExp; order: readonly ["y" | "d" | "m", "y" | "d" | "m", "y" | "d" | "m"] }> = {
-  iso: { re: /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/, order: ["y", "m", "d"] },
+interface DateShape {
+  re: RegExp;
+  order: readonly ["y" | "d" | "m", "y" | "d" | "m", "y" | "d" | "m"];
+  /** The year has two digits ("26"): see pivotTwoDigitYear. */
+  twoDigitYear?: true;
+}
+const DATE_SHAPES: Record<DateFormat, DateShape> = {
+  // YYYY-MM-DD, optionally followed by T or a space and a time (the time is range-checked in readDate).
+  // Anything else after the day ("2024-01-15 anything") is not a date.
+  iso: {
+    re: /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](?:(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?\s*(?:Z|[+-]\d{2}(?::?\d{2})?)?))?$/,
+    order: ["y", "m", "d"],
+  },
   "dd/MM/yyyy": { re: /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, order: ["d", "m", "y"] },
   "MM/dd/yyyy": { re: /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, order: ["m", "d", "y"] },
   "dd.MM.yyyy": { re: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/, order: ["d", "m", "y"] },
   "MM.dd.yyyy": { re: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/, order: ["m", "d", "y"] },
+  "dd-MM-yyyy": { re: /^(\d{1,2})-(\d{1,2})-(\d{4})$/, order: ["d", "m", "y"] },
+  "MM-dd-yyyy": { re: /^(\d{1,2})-(\d{1,2})-(\d{4})$/, order: ["m", "d", "y"] },
+  "dd/MM/yy": { re: /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/, order: ["d", "m", "y"], twoDigitYear: true },
+  "MM/dd/yy": { re: /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/, order: ["m", "d", "y"], twoDigitYear: true },
+  "dd.MM.yy": { re: /^(\d{1,2})\.(\d{1,2})\.(\d{2})$/, order: ["d", "m", "y"], twoDigitYear: true },
+  "MM.dd.yy": { re: /^(\d{1,2})\.(\d{1,2})\.(\d{2})$/, order: ["m", "d", "y"], twoDigitYear: true },
+  "dd-MM-yy": { re: /^(\d{1,2})-(\d{1,2})-(\d{2})$/, order: ["d", "m", "y"], twoDigitYear: true },
+  "MM-dd-yy": { re: /^(\d{1,2})-(\d{1,2})-(\d{2})$/, order: ["m", "d", "y"], twoDigitYear: true },
   "yyyy/MM/dd": { re: /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/, order: ["y", "m", "d"] },
   "yyyy年M月d日": { re: /^(\d{4})年(\d{1,2})月(\d{1,2})日?$/, order: ["y", "m", "d"] },
 };
 
-/** Returns "yyyy-MM-dd" for a real calendar date in the given format, else null. */
-// parseDate("03/04/2024", "dd/MM/yyyy") -> "2024-04-03"
-// parseDate("03/04/2024", "MM/dd/yyyy") -> "2024-03-04"      (same text, different answer!)
-// parseDate("31/02/2024", "dd/MM/yyyy") -> null              (not a real date)
-//
-// Python version:
-//     m = re.fullmatch(shape.re, raw.strip())
-//     if not m: return None
-//     parts = dict(zip(shape.order, map(int, m.groups())))      # {"d": 3, "m": 4, "y": 2024}
-//     try: datetime.date(parts["y"], parts["m"], parts["d"])    # raises if e.g. Feb 31
-//     except ValueError: return None
-//     return f"{parts['y']:04d}-{parts['m']:02d}-{parts['d']:02d}"
-export function parseDate(raw: string, format: DateFormat): string | null {
+/**
+ * "26" -> 2026, "95" -> 1995. 00-69 mean 20xx and 70-99 mean 19xx, except that a date that
+ * would then fall in the future (a pig cannot be born tomorrow) is moved back 100 years:
+ * "01/02/69" is 2069 by the pivot, which is in the future, so it reads as 1969.
+ * Such results are normally refused afterwards as older than MIN_IMPORT_YEAR.
+ */
+function pivotTwoDigitYear(yy: number, month: number, day: number, now: Date): number {
+  let year = yy < 70 ? 2000 + yy : 1900 + yy;
+  const dayMs = 86_400_000;
+  // One day of slack: the server's UTC day can be a day ahead of the farm's.
+  if (Date.UTC(year, month - 1, day) > now.getTime() + dayMs) year -= 100;
+  return year;
+}
+
+/** Why a date cell was refused. */
+export type DateProblem = "format" | "beforeMinYear";
+export type DateReading = { ok: true; iso: string } | { ok: false; problem: DateProblem };
+
+/**
+ * Reads a date in the given style and says WHY when it cannot. A real calendar day, a year from
+ * MIN_IMPORT_YEAR on, and (for the ISO style) at most a valid time of day after the day.
+ */
+// readDate("03/04/2024", "dd/MM/yyyy") -> {ok: true, iso: "2024-04-03"}
+// readDate("03/04/2024", "MM/dd/yyyy") -> {ok: true, iso: "2024-03-04"}      (same text, different answer!)
+// readDate("31/02/2024", "dd/MM/yyyy") -> {ok: false, problem: "format"}     (not a real date)
+// readDate("15/01/24",   "dd/MM/yy")   -> {ok: true, iso: "2024-01-15"}
+// readDate("01/01/1924", "dd/MM/yyyy") -> {ok: false, problem: "beforeMinYear"}
+export function readDate(raw: string, format: DateFormat, now: Date = new Date()): DateReading {
   const shape = DATE_SHAPES[format];
   const m = raw.trim().match(shape.re); // `.match(regex)` = `re.fullmatch(...)` here; returns null if no match
-  if (!m) return null;
+  if (!m) return { ok: false, problem: "format" };
   const parts = { y: 0, m: 0, d: 0 };
-  // Put each captured number under its letter. m[1], m[2], m[3] are the 3 regex groups.
-  // `forEach((k, i) => ...)` = `for i, k in enumerate(shape.order)`.
+  // Put each captured number under its letter. m[1], m[2], m[3] are the first 3 regex groups.
   shape.order.forEach((k, i) => (parts[k] = Number(m[i + 1])));
+  if (shape.twoDigitYear) parts.y = pivotTwoDigitYear(parts.y, parts.m, parts.d, now);
+  // A time of day after an ISO date must be a real time (25:99 is not).
+  if (format === "iso" && m[4] !== undefined) {
+    const [hh, mm, ss] = [Number(m[4]), Number(m[5]), m[6] === undefined ? 0 : Number(m[6])];
+    if (hh > 23 || mm > 59 || ss > 59) return { ok: false, problem: "format" };
+  }
   // JavaScript's Date silently "rolls over" impossible dates (Feb 31 becomes Mar 2), so we build the
-  // date and check that year/month/day came back unchanged. That detects impossible dates.
-  // (Python's datetime.date raises ValueError instead, so you would use try/except.)
+  // date and check that year/month/day came back unchanged.
   const probe = new Date(Date.UTC(parts.y, parts.m - 1, parts.d)); // JS months are 0-11, hence `- 1`
-  if (probe.getUTCFullYear() !== parts.y || probe.getUTCMonth() !== parts.m - 1 || probe.getUTCDate() !== parts.d) return null; // e.g. 31/02
-  // `p2` zero-pads to 2 digits (Python: f"{n:02d}"). The final line is an f-string (backticks).
+  if (probe.getUTCFullYear() !== parts.y || probe.getUTCMonth() !== parts.m - 1 || probe.getUTCDate() !== parts.d)
+    return { ok: false, problem: "format" }; // e.g. 31/02
+  if (parts.y < MIN_IMPORT_YEAR) return { ok: false, problem: "beforeMinYear" };
   const p2 = (n: number) => String(n).padStart(2, "0");
-  return `${String(parts.y).padStart(4, "0")}-${p2(parts.m)}-${p2(parts.d)}`;
+  return { ok: true, iso: `${String(parts.y).padStart(4, "0")}-${p2(parts.m)}-${p2(parts.d)}` };
+}
+
+/** Returns "yyyy-MM-dd" for a real calendar date in the given format, else null. See readDate for the reason. */
+export function parseDate(raw: string, format: DateFormat, now: Date = new Date()): string | null {
+  const r = readDate(raw, format, now);
+  return r.ok ? r.iso : null;
 }
 
 // 1 pound = 0.45359237 kilograms.
@@ -313,6 +384,14 @@ const PLACEHOLDERS = new Set(["n/a", "na", "-", "--", "?", "unknown", "none", "n
 export const isBlankPlaceholder = (raw: string): boolean => PLACEHOLDERS.has(raw.trim().toLowerCase());
 
 /**
+ * Placeholders in a castrated cell that mean "not stated": "n/a" and "-" (sows are routinely filled
+ * in that way, and so are boars nobody checked). Narrower than isBlankPlaceholder on purpose: "?" or
+ * "unknown" here may be a real answer nobody has interpreted, so those are still asked about.
+ */
+const CASTRATED_BLANKS = new Set(["n/a", "na", "-", "--"]);
+export const isCastratedPlaceholder = (raw: string): boolean => CASTRATED_BLANKS.has(raw.trim().toLowerCase());
+
+/**
  * The numeric part of a weight cell ("27.6 lbs" -> "27.6"), or null if it is not
  * number-shaped at all.
  */
@@ -349,6 +428,32 @@ export function parseWeight(raw: string, defaultUnit: "kg" | "lb", numberFormat:
   return String(Math.round(value * (unit === "lb" ? LB_TO_KG : 1) * 100) / 100);
 }
 
+/** Why a weight cell was refused (see readWeight). */
+export type WeightProblem = "format" | "negative" | "zero" | "tooSmall" | "tooLarge";
+export type WeightReading = { ok: true; kg: string } | { ok: false; problem: WeightProblem };
+
+const SIGNED_WEIGHT_SHAPE = /^(-)?\s*([\d.,]+)\s*(kgs?|lbs?)?$/i;
+
+/**
+ * The strict reading applyMapping uses: kilograms to two decimals, or the reason it cannot be a
+ * weight. A weight must be at least MIN_WEIGHT_KG and at most MAX_WEIGHT_KG (the pig form's limits).
+ * A value that rounds to 0.00 ("0.004") is "tooSmall", not "zero" or "must be positive", so the
+ * message can say why.
+ */
+export function readWeight(raw: string, defaultUnit: "kg" | "lb", numberFormat: NumberFormat = "en"): WeightReading {
+  const m = raw.trim().match(SIGNED_WEIGHT_SHAPE);
+  if (!m) return { ok: false, problem: "format" };
+  const value = parseNumber(m[2], numberFormat);
+  if (value === null) return { ok: false, problem: "format" };
+  if (m[1] && value !== 0) return { ok: false, problem: "negative" };
+  if (value === 0) return { ok: false, problem: "zero" };
+  const unit = m[3] ? (m[3].toLowerCase().startsWith("lb") ? "lb" : "kg") : defaultUnit;
+  const kg = Math.round(value * (unit === "lb" ? LB_TO_KG : 1) * 100) / 100;
+  if (kg < MIN_WEIGHT_KG) return { ok: false, problem: "tooSmall" }; // includes a value that rounds to 0.00
+  if (kg > MAX_WEIGHT_KG) return { ok: false, problem: "tooLarge" };
+  return { ok: true, kg: String(kg) };
+}
+
 /**
  * Reads one cell by header name. Own properties only, so a header or mapping
  * source like "constructor" or "__proto__" can never reach Object.prototype,
@@ -361,8 +466,13 @@ export function parseWeight(raw: string, defaultUnit: "kg" | "lb", numberFormat:
 export function readCell(rec: Record<string, unknown>, source: string | null | undefined): string {
   if (!source || !Object.hasOwn(rec, source)) return "";
   const v = rec[source];
-  return typeof v === "string" ? v.trim() : "";
+  // Our export writes a cell that starts with = + - @ as 'text so a spreadsheet cannot run it as
+  // a formula (see export-csv.ts). Take that apostrophe off again so a round trip is lossless.
+  return typeof v === "string" ? v.trim().replace(FORMULA_ESCAPE, "") : "";
 }
+
+/** The apostrophe Nhoma's export puts in front of a cell that begins with = + - @ tab or CR. */
+const FORMULA_ESCAPE = /^'(?=[=+\-@\t\r])/;
 
 /**
  * The value applyMapping uses for one field of one record: the mapped column's cell,
@@ -420,6 +530,32 @@ export function castratedResolver(mapping: ImportMapping): (raw: string) => bool
   };
 }
 
+/** A yes/no flag cell (breeding stock, ready for crossing): true, false, or undefined when it is neither. */
+const FLAG_YES = new Set(["yes", "true", "1", "y", "oui", "si", "sí", "是"]);
+const FLAG_NO = new Set(["no", "false", "0", "n", "non", "否"]);
+export function flagValue(raw: string): boolean | undefined {
+  const key = raw.trim().toLowerCase();
+  return FLAG_YES.has(key) ? true : FLAG_NO.has(key) ? false : undefined;
+}
+
+/**
+ * What a "status" cell can say about a pig. Only SOLD, DEAD and INACTIVE are things a person
+ * decided; every other Nhoma status (piglet, healthy, ready for market...) is worked out from
+ * age, weight and dates, so a file that says one of those just means "an active pig".
+ */
+export type ImportLifecycle = "ACTIVE" | "SOLD" | "DEAD" | "INACTIVE";
+const LIFECYCLE_WORDS: ReadonlyMap<string, ImportLifecycle> = new Map<string, ImportLifecycle>([
+  ...["active", "alive", "live", "actif", "activo", "piglet", "healthy", "readyforcrossing", "pregnant", "readytofarrow", "readyformarket"].map((w) => [w, "ACTIVE"] as const),
+  ...["sold", "vendu", "vendido", "已售"].map((w) => [w, "SOLD"] as const),
+  ...["dead", "died", "deceased", "mort", "muerto", "死亡"].map((w) => [w, "DEAD"] as const),
+  ...["inactive", "inactif", "inactivo"].map((w) => [w, "INACTIVE"] as const),
+]);
+
+/** "READY_FOR_MARKET" / "Ready for market" -> ACTIVE; "Sold" -> SOLD; anything unknown -> undefined. */
+export function lifecycleOf(raw: string): ImportLifecycle | undefined {
+  return LIFECYCLE_WORDS.get(raw.trim().toLowerCase().replace(/[\s_-]+/g, ""));
+}
+
 // ---------------------------------------------------------------------------
 // 6. applyMapping: the main translation function
 // ---------------------------------------------------------------------------
@@ -451,64 +587,93 @@ export interface MappedRows {
 // "Pure" = no database, no network, no randomness, no side effects: the same inputs always give the
 // same outputs. That is exactly what makes it easy to evaluate: call it with a mapping and the
 // records, compare the output with the answer you know is correct.
-export function applyMapping(records: Record<string, unknown>[], mapping: ImportMapping): MappedRows {
+export function applyMapping(records: Record<string, unknown>[], mapping: ImportMapping, opts: { now?: Date } = {}): MappedRows {
   const toSex = sexResolver(mapping); // functions that translate sex / castrated words
   const toCastrated = castratedResolver(mapping);
+  const now = opts.now ?? new Date();
+  const { dateFormat, weightUnit, numberFormat } = mapping.transforms;
 
   const rows: ImportRow[] = [];
   const issues: MappingIssue[][] = [];
   for (const rec of records) {
     const rowIssues: MappingIssue[] = [];
-    // A helper defined inside the loop (a "closure": it can see `rec` and `mapping`).
-    // cell("tagId") = "the value in the farm's column that feeds tagId, or the field's default, or empty".
-    // `a || b || c` returns the first non-empty value (Python: `a or b or c`).
     const cell = (field: ImportColumn): string => {
       return effectiveCell(rec, mapping.fields[field]);
     };
 
-    // ---- date of birth: read it in the chosen style and rewrite it as ISO (yyyy-MM-dd)
-    let dateOfBirth = cell("dateOfBirth");
-    if (dateOfBirth) {
-      const iso = parseDate(dateOfBirth, mapping.transforms.dateFormat);
-      if (iso) dateOfBirth = iso;
-      else {
-        // Not readable in that style: record a problem and blank the value so the validator
-        // reports ONE clear message instead of a vague one.
-        rowIssues.push({ field: "dateOfBirth", message: `"${dateOfBirth}" is not a valid ${mapping.transforms.dateFormat} date` });
-        dateOfBirth = "";
-      }
-    }
+    // One date cell -> "YYYY-MM-DD", or "" with an issue saying why. The sold and died dates treat
+    // "n/a" and "-" as blank (a pig that was not sold has nothing to write there).
+    const readDay = (field: (typeof DATE_FIELDS)[number], blankPlaceholders: boolean): string => {
+      const raw = cell(field);
+      if (!raw || (blankPlaceholders && isBlankPlaceholder(raw))) return "";
+      const r = readDate(raw, dateFormat, now);
+      if (r.ok) return r.iso;
+      rowIssues.push({
+        field,
+        message:
+          r.problem === "beforeMinYear"
+            ? `"${raw}" is before ${MIN_IMPORT_YEAR}: check the year (a two-digit year may be read the wrong way)`
+            : `"${raw}" is not a valid ${dateFormat} date`,
+      });
+      return "";
+    };
+    const dateOfBirth = readDay("dateOfBirth", false);
+    const soldAt = readDay("soldAt", true);
+    const diedAt = readDay("diedAt", true);
 
-    // ---- weight: placeholders ("n/a", "-") mean "not weighed"; otherwise read it and convert to kg
     let weightKg = cell("weightKg");
     if (isBlankPlaceholder(weightKg)) weightKg = ""; // "n/a" means "not weighed", not "bad data"
     if (weightKg) {
-      const kg = parseWeight(weightKg, mapping.transforms.weightUnit, mapping.transforms.numberFormat);
-      if (kg) weightKg = kg;
+      const w = readWeight(weightKg, weightUnit, numberFormat);
+      if (w.ok) weightKg = w.kg;
       else {
-        rowIssues.push({ field: "weightKg", message: `"${weightKg}" is not a weight` });
+        const raw = weightKg;
+        const why: Record<WeightProblem, string> = {
+          format: `"${raw}" is not a weight`,
+          negative: `"${raw}" is negative: a weight must be more than 0`,
+          zero: `"${raw}" is zero: a weight must be more than 0 (leave the cell blank if the pig was not weighed)`,
+          tooSmall: `"${raw}" is too small: the lightest weight accepted is ${MIN_WEIGHT_KG} kg`,
+          tooLarge: `"${raw}" is too large: a pig weighs at most ${MAX_WEIGHT_KG} kg`,
+        };
+        rowIssues.push({ field: "weightKg", message: why[w.problem] });
         weightKg = "";
       }
     }
 
-    // ---- sex: translate the farm's word ("Sow" -> "FEMALE"); unknown words pass through
     const sex = toSex(cell("sex"));
 
-    // ---- castrated: only meaningful for males
-    // Castrated only matters for males; sows are routinely marked "n/a" or "-" and must not fail for it.
+    // Castrated: blank, or a placeholder such as "n/a" or "-", means "not stated". Only a real word
+    // that means neither yes nor no is an error. (A sow's cell is never read.)
     let castrated = "";
     const castratedRaw = cell("castrated");
     if (castratedRaw && !isFemale(sex)) {
       const meaning = toCastrated(castratedRaw);
-      // `=== undefined` = "the resolver had no answer" (Python: `is None`)
-      if (meaning === undefined) rowIssues.push({ field: "castrated", message: `"${castratedRaw}" is not yes or no` });
-      else castrated = meaning ? "yes" : "no";
+      if (meaning !== undefined) castrated = meaning ? "yes" : "no";
+      else if (!isCastratedPlaceholder(castratedRaw)) rowIssues.push({ field: "castrated", message: `"${castratedRaw}" is not yes or no` });
     }
 
-    // Assemble Nhoma's standard row. A bare `sex,` here is shorthand for `sex: sex,`
-    // (Python: `{"sex": sex, ...}`; JavaScript lets you omit the key when it matches the variable name).
+    let status = "";
+    const statusRaw = cell("status");
+    if (statusRaw && !isBlankPlaceholder(statusRaw)) {
+      const meaning = lifecycleOf(statusRaw);
+      if (meaning) status = meaning;
+      else rowIssues.push({ field: "status", message: `"${statusRaw}" is not a status (use active, sold, dead or inactive)` });
+    }
+
+    const flag = (field: "breedingStock" | "readyForCrossing"): string => {
+      const raw = cell(field);
+      if (!raw || isBlankPlaceholder(raw)) return "";
+      const meaning = flagValue(raw);
+      if (meaning === undefined) {
+        rowIssues.push({ field, message: `"${raw}" is not yes or no` });
+        return "";
+      }
+      return meaning ? "yes" : "no";
+    };
+
     rows.push({
       tagId: cell("tagId"),
+      name: cell("name"),
       breed: cell("breed"),
       sex,
       dateOfBirth,
@@ -517,6 +682,11 @@ export function applyMapping(records: Record<string, unknown>[], mapping: Import
       fatherTagId: cell("fatherTagId"),
       castrated,
       notes: cell("notes"),
+      status,
+      soldAt,
+      diedAt,
+      breedingStock: flag("breedingStock"),
+      readyForCrossing: flag("readyForCrossing"),
     });
     issues.push(rowIssues);
   }

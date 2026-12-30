@@ -24,14 +24,16 @@
 // TYPESCRIPT-FOR-PYTHON-READERS cheat sheet: see README.md in this folder.
 // =============================================================================
 
-import { IMPORT_COLUMNS, REQUIRED_IMPORT_COLUMNS, type ImportColumn } from "./columns";
+import { IDENTITY_COLUMNS, IMPORT_COLUMNS, REQUIRED_IMPORT_COLUMNS, type ImportColumn } from "./columns";
 import {
+  DATE_FIELDS,
   DATE_FORMATS,
   castratedResolver,
   dateOrderAlternative,
   defaultMapping,
   effectiveCell,
   isBlankPlaceholder,
+  isCastratedPlaceholder,
   isFemale,
   needsDateOrderConfirmation,
   needsNumberFormatConfirmation,
@@ -134,6 +136,12 @@ const HEADER_ALIASES: Record<ImportColumn, string[]> = {
   fatherTagId: ["father", "fathertagid", "fathertag", "sire", "pere", "idpere", "padre", "父亲", "父号", "父本"],
   castrated: ["castrated", "neutered", "castre", "castrado", "去势", "阉割", "已阉"],
   notes: ["notes", "note", "remarks", "comments", "comment", "observations", "notas", "observaciones", "备注", "说明"],
+  name: ["name", "pigname", "animalname", "nom", "nombre", "名字", "名称"],
+  status: ["status", "statut", "estado", "状态"],
+  soldAt: ["soldat", "solddate", "datesold", "dateofsale", "saledate", "datevente", "datedevente", "fechaventa", "出售日期", "售出日期"],
+  diedAt: ["diedat", "dateofdeath", "deathdate", "datedeces", "datedudeces", "fechamuerte", "死亡日期"],
+  breedingStock: ["breedingstock", "reproducteur", "种猪"],
+  readyForCrossing: ["readyforcrossing", "readyforbreeding", "readytobreed"],
 };
 
 // ---------------------------------------------------------------------------
@@ -242,9 +250,11 @@ function analyze(mapping: ImportMapping, records: Record<string, unknown>[], hea
   const column = (field: ImportColumn) => mapping.fields[field]?.source ?? null;
 
   // Required fields that have no column (breed may instead have a default value like "Mixed Breed").
+  // A pig needs a tag ID OR a name, so the tag column is not missing when the name column is there.
   const missing = REQUIRED_IMPORT_COLUMNS.filter((field) => {
     const hasDefault = field === "breed" && !!mapping.fields.breed?.default?.trim();
-    return !column(field) && !hasDefault;
+    const identityCovered = IDENTITY_COLUMNS.includes(field) && IDENTITY_COLUMNS.some((c) => !!column(c));
+    return !column(field) && !hasDefault && !identityCovered;
   });
 
   // ---- UNKNOWN COLUMNS: a mapping may only point at columns that really exist in the file.
@@ -265,7 +275,8 @@ function analyze(mapping: ImportMapping, records: Record<string, unknown>[], hea
   // ---- DATES: collect the non-empty date cells and find the ones the chosen format cannot read
   // effectiveCell = what applyMapping reads: the column's cell, or the field's default when it is blank.
   // `.filter(Boolean)` drops empty strings.
-  const dateCells = records.map((r) => effectiveCell(r, mapping.fields.dateOfBirth)).filter(Boolean);
+  // Birth, sold and died dates are all read with the one date format, so they are judged together.
+  const dateCells = records.flatMap((r) => DATE_FIELDS.map((f) => effectiveCell(r, mapping.fields[f]))).filter((c) => c && !isBlankPlaceholder(c));
   const format = mapping.transforms.dateFormat;
   const bad = dateCells.filter((d) => parseDate(d, format) === null);
   const other = dateOrderAlternative(format);
@@ -313,8 +324,10 @@ function analyze(mapping: ImportMapping, records: Record<string, unknown>[], hea
     for (const rec of records) {
       const v = readCell(rec, castratedSource);
       if (!v || isFemale(toSex(readCell(rec, sexSource)))) continue; // sows are routinely "n/a"
+      const meaning = toCastrated(v);
+      if (meaning === undefined && isCastratedPlaceholder(v)) continue; // "n/a" and "-" mean "not stated"
       castratedTotal++;
-      if (toCastrated(v) === undefined) {
+      if (meaning === undefined) {
         unknownCastratedRows++;
         unknownCastrated.add(v);
       }
@@ -475,7 +488,7 @@ export function suggestMapping(
   // and pick the best one (if it reads at least half the dates). If two styles tie (e.g. dd/MM and
   // MM/dd on dates where the day is 12 or less), use the "not in the future" hint, but NEVER mark
   // it confirmed: only a person does that.
-  const dates = valuesOf("dateOfBirth");
+  const dates = [...valuesOf("dateOfBirth"), ...valuesOf("soldAt"), ...valuesOf("diedAt")].filter((d) => !isBlankPlaceholder(d));
   if (dates.length > 0) {
     // List of [format, how many dates it can read]. `as const` here just freezes the pair.
     const readable = DATE_FORMATS.map((f) => [f, dates.filter((d) => parseDate(d, f) !== null).length] as const);

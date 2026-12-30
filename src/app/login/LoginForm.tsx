@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 
 export function LoginForm() {
   const router = useRouter();
@@ -22,7 +23,8 @@ export function LoginForm() {
       setError("Invalid email or password");
       return;
     }
-    router.push(params.get("from") ?? "/dashboard");
+    // `from` comes from the URL, so anyone can craft it: only same-site paths are followed.
+    router.push(safeRedirectPath(params.get("from")));
     router.refresh();
   }
 

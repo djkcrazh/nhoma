@@ -19,44 +19,56 @@ export function PigFamilyTreeModal({
   onOpenChange: (open: boolean) => void;
   tagId: string;
 }) {
-  const [lineage, setLineage] = useState<Lineage | null>(null);
-  const [history, setHistory] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  return (
+    <Modal open={open} onOpenChange={onOpenChange} title="Family tree" subtitle={undefined}>
+      {/* Keyed by the pig: opening the tree for another pig starts a fresh walk, so nothing
+          needs resetting in an effect. */}
+      <TreeWalker key={tagId} tagId={tagId} />
+    </Modal>
+  );
+}
+
+type Loaded = { tag: string; lineage: Lineage | null; error: string | null };
+
+function TreeWalker({ tagId }: { tagId: string }) {
+  // The pigs visited, the pig on screen last. Back pops one. It changes only in click handlers.
+  const [trail, setTrail] = useState<string[]>([tagId]);
+  const current = trail[trail.length - 1];
+  // The newest answer and the tag it was for. "Loading" is DERIVED (the answer is not for the
+  // tag on screen yet), so no state is set synchronously inside the effect.
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   useEffect(() => {
-    if (!open) return;
-    setHistory([]);
-    load(tagId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, tagId]);
+    let stale = false; // a fast second click makes this request's answer obsolete
+    getPigLineageAction(current)
+      .then((res) => {
+        if (stale) return;
+        if (!res.ok) setLoaded({ tag: current, lineage: null, error: res.error });
+        else if (!res.data) setLoaded({ tag: current, lineage: null, error: "Pig not found." });
+        else setLoaded({ tag: current, lineage: res.data, error: null });
+      })
+      .catch(() => {
+        if (!stale) setLoaded({ tag: current, lineage: null, error: "Could not load the family tree. Try again." });
+      });
+    return () => {
+      stale = true;
+    };
+  }, [current]);
 
-  async function load(nextTagId: string, pushCurrent?: string) {
-    setLoading(true);
-    setError(null);
-    const res = await getPigLineageAction(nextTagId);
-    setLoading(false);
-    if (!res.ok || !res.data) {
-      setError(res.ok ? "Pig not found." : res.error);
-      return;
-    }
-    setLineage(res.data);
-    if (pushCurrent) setHistory((h) => [...h, pushCurrent]);
-  }
+  const loading = loaded?.tag !== current;
+  const error = loaded?.tag === current ? loaded.error : null;
+  // Keep showing the previous tree (dimmed) while the next one loads, unless it failed.
+  const lineage = loaded?.lineage ?? null;
 
   function goTo(node: LineageNode | null) {
-    if (!node || node.removed || !lineage) return;
-    load(node.tagId, lineage.self.tagId);
+    if (!node || node.removed || loading) return;
+    setTrail((t) => [...t, node.tagId]);
   }
 
   function goBack() {
-    setHistory((h) => {
-      if (h.length === 0) return h;
-      const prev = h[h.length - 1];
-      load(prev);
-      return h.slice(0, -1);
-    });
+    setTrail((t) => (t.length > 1 ? t.slice(0, -1) : t));
   }
+  const history = trail.slice(0, -1);
 
   const siblings = lineage?.siblings ?? [];
   const offspring = lineage?.offspring ?? [];
@@ -64,18 +76,17 @@ export function PigFamilyTreeModal({
   const offspringCount = lineage?.offspringCount ?? offspring.length;
 
   return (
-    <Modal
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Family tree"
-      subtitle={lineage ? `${lineage.self.tagId} · ${lineage.self.breed}` : undefined}
-    >
       <div className="flex min-h-[340px] flex-col">
+        {lineage && (
+          <p className="mb-2 text-sm text-ink-soft">
+            {lineage.self.tagId} · {lineage.self.breed}
+          </p>
+        )}
         <div className="mb-3 flex items-center justify-between">
           <button
             className="btn btn-ghost btn-sm"
             onClick={goBack}
-            disabled={history.length === 0 || loading}
+            disabled={history.length === 0}
           >
             <Icon.ChevronDown className="rotate-90" size={14} /> Back
           </button>
@@ -144,7 +155,6 @@ export function PigFamilyTreeModal({
           </div>
         )}
       </div>
-    </Modal>
   );
 }
 

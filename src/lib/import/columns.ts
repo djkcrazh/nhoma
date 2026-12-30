@@ -14,7 +14,11 @@
  * text, the downloadable template, header checks and the server-side row type
  * all derive from here, so adding a column is a one-file change.
  */
-// The nine columns of Nhoma's own CSV template, in order.
+// The columns Nhoma's importer understands, in the order the mapping screen shows them.
+//
+// The first nine are the original template. The rest are optional and exist so that a herd
+// exported from Nhoma can be imported on a fresh farm and come back the same: a name (a pig may
+// have a name and no tag), its status and the dates it was sold or died, and two flags.
 //
 // `as const` freezes the array AND tells TypeScript the exact string values.
 // Python: roughly `IMPORT_COLUMNS: tuple[Literal["tagId", "breed", ...], ...] = ("tagId", "breed", ...)`
@@ -29,6 +33,12 @@ export const IMPORT_COLUMNS = [
   "fatherTagId",
   "castrated",
   "notes",
+  "name",
+  "status",
+  "soldAt",
+  "diedAt",
+  "breedingStock",
+  "readyForCrossing",
 ] as const;
 
 // A *type* (exists only while type-checking, vanishes at runtime; Python has no
@@ -38,10 +48,26 @@ export const IMPORT_COLUMNS = [
 // Python: `ImportColumn = Literal["tagId", "breed", "sex", ...]`
 export type ImportColumn = (typeof IMPORT_COLUMNS)[number];
 
-// Which of those columns every pig MUST have (a pig with no ID, breed, sex or birth
-// date is rejected). `readonly ImportColumn[]` = a list you are not allowed to modify.
-// Python: `REQUIRED_IMPORT_COLUMNS: Sequence[ImportColumn] = ("tagId", "breed", "sex", "dateOfBirth")`
+/**
+ * The original nine columns. The "identity" mapping (a file that already uses Nhoma's own column
+ * names) and the downloadable template cover these; the optional ones are matched by header when
+ * a file has them. Kept apart so the evaluation harness's identity arm is unchanged.
+ */
+export const CORE_IMPORT_COLUMNS = IMPORT_COLUMNS.slice(0, 9) as readonly ImportColumn[];
+
+// Which of those columns every pig MUST have (a pig with no breed, sex or birth date is
+// rejected). `readonly ImportColumn[]` = a list you are not allowed to modify.
+// A pig also needs a tag ID OR a name: see IDENTITY_COLUMNS.
 export const REQUIRED_IMPORT_COLUMNS: readonly ImportColumn[] = ["tagId", "breed", "sex", "dateOfBirth"];
+
+/** A pig needs at least one of these: a tag ID, or a name (a pig with no tag is known by its name). */
+export const IDENTITY_COLUMNS: readonly ImportColumn[] = ["tagId", "name"];
+
+/**
+ * Dates before this year are refused (a typo such as 1924 or a two-digit year read the wrong way).
+ * Nhoma's records do not reach back further, and the pig-farm domain does not need them.
+ */
+export const MIN_IMPORT_YEAR = 1990;
 
 /** Rows per import. Keeps the single DB transaction inside its timeout. */
 // A hard cap: files longer than 2000 data rows are refused with a clear message.
@@ -49,8 +75,9 @@ export const MAX_IMPORT_ROWS = 2000;
 
 /**
  * Budget for the import's interactive transaction. Prisma's 5s default is too
- * short for a few hundred rows; each row costs up to three queries, so scale
- * with the row count and cap it well under typical serverless limits.
+ * short for a big file; the pigs go in a few hundred per INSERT (2000 rows take about a
+ * second), so this is generous headroom that still scales with the row count and stays
+ * well under typical serverless limits.
  */
 // How long (in milliseconds) the database may take to write an import before we give up.
 // Formula: 10 seconds + 25 ms per row, never more than 60 seconds.
@@ -75,4 +102,4 @@ export const MAX_IMPORT_PAYLOAD_BYTES = 900_000;
 // Python: f"{','.join(IMPORT_COLUMNS)}\n" + "PIG-201,Large White,...\n"
 // `.join(",")` is called ON the array here; in Python it is called on the separator.
 export const IMPORT_TEMPLATE_CSV =
-  `${IMPORT_COLUMNS.join(",")}\n` + "PIG-201,Large White,FEMALE,2026-05-01,12.5,PIG-003,PIG-001,,healthy piglet\n";
+  `${IMPORT_COLUMNS.join(",")}\n` + "PIG-201,Large White,FEMALE,2026-05-01,12.5,PIG-003,PIG-001,,healthy piglet,,,,,,\n";

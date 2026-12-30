@@ -37,19 +37,35 @@ export function Topbar({
   const { mode, sheetOpen, toggle } = useAgentPanel();
   const agentShown = mode === "docked" || mode === "maximized" || sheetOpen;
   const openQuickAdd = useQuickAddStore((s) => s.open);
+  const setViewerIsAdmin = useQuickAddStore((s) => s.setViewerIsAdmin);
   const searchRef = useRef<HTMLInputElement>(null);
   const [, setTick] = useState(0);
+
+  // Tell Quick Add whether to offer "Restore that pig" (a hint; the server decides).
+  useEffect(() => {
+    setViewerIsAdmin(role === "ADMIN");
+  }, [role, setViewerIsAdmin]);
 
   // Global shortcuts: ⌘K / Ctrl+K focuses search, N opens Quick Add
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      const inField = ["INPUT", "TEXTAREA", "SELECT"].includes(
-        (e.target as HTMLElement)?.tagName
-      );
+      const el = e.target as HTMLElement | null;
+      const inField =
+        ["INPUT", "TEXTAREA", "SELECT"].includes(el?.tagName ?? "") || !!el?.isContentEditable;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         searchRef.current?.focus();
-      } else if (!inField && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "n") {
+      } else if (
+        e.key.toLowerCase() === "n" &&
+        !inField &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.isComposing &&
+        !e.defaultPrevented &&
+        // Not on top of a dialog or an open menu: "n" there is not a request to add a pig.
+        !document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')
+      ) {
         e.preventDefault();
         openQuickAdd();
       }

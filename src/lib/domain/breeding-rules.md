@@ -1,7 +1,7 @@
 # Breeding rules: instructions for agents
 
 Audience: any Claude agent that works on, or later runs inside, the breeding features.
-Status: rule 1 is already implemented. Rule 2 is a note for the future agent layer. Nothing in rule 2 is built yet.
+Status: rule 1 and the crossing and farrowing rules (below) are implemented. Rule 2 is a note for the future agent layer. Nothing in rule 2 is built yet.
 
 ## Vocabulary (read this first)
 
@@ -37,8 +37,44 @@ Status: rule 1 is already implemented. Rule 2 is a note for the future agent lay
 3. Compare the pig itself as distance 0, so parent x offspring and the pig x itself are caught.
 4. An unknown parent adds nothing. Two pigs whose parents are not recorded cannot be shown to be related, so they pass.
 5. The ancestor walk goes up at most 4 generations per pig and visits each pig once, so bad data cannot cause a loop.
-6. A blocked pair can still be saved, but only with a written override reason, stored on the breeding record and in the audit log. Never skip the reason, and an agent must never choose to override on its own. A person decides.
+6. A blocked pair can still be saved, but only with a written override reason, stored on the breeding record and in the audit log. Never skip the reason, and an agent must never choose to override on its own. A person decides. The same goes for the eligibility override (see "Recording a crossing" below): it is also a person's decision, and an agent must never supply either reason.
 7. Tests must cover every row of the table above that is 4 or less (blocked) and the 5 and 6 rows (allowed), plus unknown parents.
+
+## Recording a crossing (`recordCrossing`, `src/server/services/breeding.service.ts`)
+
+Pure rules: `src/lib/domain/crossing-rules.ts`, `breedingShortfall` in `src/lib/domain/compute.ts`. Dates are calendar days (see `src/lib/domain/dates.ts`).
+
+**Hard blocks: no reason can override these** (error code `INVALID_INPUT`, or `CONFLICT` for the second one):
+1. The sow or the boar is removed, sold or dead; the sow is not female; the boar is not male or is castrated.
+2. The crossing date is before the sow's or the boar's date of birth.
+3. The crossing date is in the future (one day of slack for time zones, `isFutureDay`).
+4. The sow already has an ACTIVE pregnancy (`CONFLICT`). One active pregnancy per sow is a database rule too: a partial unique index, `Breeding_sowId_active_key`, so two requests at the same moment cannot both win. The loser gets the same plain message ("... already has an active pregnancy").
+5. The crossing overlaps the sow's earlier pregnancy (see below).
+
+**Overlap rule.** A pregnancy that ended in a litter occupies the sow from its crossing day THROUGH its farrowing day, both included (the litter's `farrowedAt` is the end, not crossing + gestation). A new crossing is refused when its date is on or before the sow's most recent farrowing day. So: same day as the farrowing is blocked, the day after is allowed. Crossings are entered in date order. A FAILED or ABORTED breeding ends on its own crossing day (nothing records when it was lost) and never blocks, not even a new crossing dated the same day. A farrowed breeding with no litter on file (should not happen) lasts `gestationDays` from its crossing.
+
+**Soft block: below the breeding age or weight** (error code `NOT_ELIGIBLE`). The thresholds are the farm's `breedingMinAgeDaysFemale` and `breedingMinWeightKgFemale`, the same ones `isBreedingEligible` uses. Age is measured AT the crossing date; weight is the sow's latest weight, and a sow with no weight at all counts as too light. The error says which threshold is missed, for example "S1 is 120 days old; crossing normally starts at 240 days and 120 kg." A written `eligibilityOverrideReason` lets the crossing go ahead. It follows the same rules as the relatedness reason (trimmed, at least 3 letters or digits, at most 500 characters; "." or "??" is not a reason, and `cleanOverrideReason` is the one function that decides). It is stored in `Breeding.eligibilityOverrideReason` and in the audit summary ONLY when it was needed: a reason sent for an eligible sow is dropped. **This override is a person's decision. An agent must never supply it.**
+
+**Both overrides at once.** A pair can be too related AND the sow too young. Then ONE error describes both problems and its `data.needs` lists `eligibility` and/or `relatedness`; its `code` is `NOT_ELIGIBLE` when the eligibility reason is missing, otherwise `TOO_RELATED`. The person gives each reason in the same form.
+
+**Atomic.** The breeding, the sow's `readyForCrossing = false` and her status are saved in one transaction.
+
+## Farrowing (`recordFarrowing`)
+
+- The farrowing date must be strictly AFTER the crossing date (a same-day farrowing is not a pregnancy) and not in the future (`isFutureDay`).
+- `bornAlive` and `stillborn` are whole numbers, 0 or more, each at most 40, and together at least 1. A litter of only stillborn is allowed; an empty litter is not.
+- The litter gets its number from `Farm.litterSeq` (incremented inside the same transaction, so two farrowings never get the same number and a failed attempt wastes none). Shown as `L-0012` (`formatLitterNumber`). `Litter.id` is the identity, the number is the label, unique per farm.
+- The check "breeding is ACTIVE and has no litter", the litter, the breeding going to FARROWED and the sow's status are one transaction. Two farrowings of the same breeding: exactly one wins.
+- Closing a breeding (FAILED or ABORTED) is also one transaction, and only an ACTIVE breeding can be closed.
+- Both end the pregnancy's open "overdue" and "ending soon" alerts at once; the daily reconcile also resolves any alert whose condition no longer holds.
+
+## Gestation length
+
+`gestationDays` is a farm setting (Settings page), a whole number from 100 to 130, default 114 (3 months, 3 weeks, 3 days). Every expected farrowing date, countdown and overdue check reads it; nothing hard-codes 114. Changing it moves all open pregnancies at once. A stored value that cannot be read falls back to 114.
+
+## Ready for crossing vs ready for market
+
+A sow that is breeding-eligible (or flagged ready for crossing by hand) shows READY_FOR_CROSSING even when she also meets the market weight and age: a market-ready sow that can breed is a decision the farmer must see. A sow that is NOT eligible still shows READY_FOR_MARKET; breeding stock never does. The alerts follow the same order: BREEDING_READY and MARKET_READY are never raised together, and a pregnant pig gets no market alert.
 
 ## Rule 2 (note for the future agent): rank recommended mates by path length
 

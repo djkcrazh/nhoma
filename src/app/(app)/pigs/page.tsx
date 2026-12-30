@@ -1,32 +1,44 @@
 import { requireCtx } from "@/server/auth/auth";
 import { listPigs } from "@/server/services/pig.service";
+import { getSettings } from "@/server/services/settings.service";
 import { db } from "@/server/db";
 import { Sex } from "@/lib/domain/types";
 import { PigTable } from "@/components/pigs/PigTable";
 
 export const dynamic = "force-dynamic";
 
+// searchParams is a Promise in this version of Next.js. Every value is untrusted text from the
+// address bar: page and pageSize are coerced (and the page clamped) by listPigs, never here.
 export default async function PigsPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | undefined>>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = await searchParams;
+  const raw = await searchParams;
+  // ?search=a&search=b arrives as an array: take the first, so the page never receives an array.
+  const one = (k: string): string | undefined => {
+    const v = raw[k];
+    return Array.isArray(v) ? v[0] : v;
+  };
   const ctx = await requireCtx();
+  const isAdmin = ctx.role === "ADMIN";
+  const removed = isAdmin && one("removed") === "1"; // the removed-pigs view is for admins only
 
-  const [result, breeds] = await Promise.all([
+  const [result, breeds, settings] = await Promise.all([
     listPigs(ctx, {
-      search: params.search,
-      quick: params.quick,
-      breed: params.breed,
-      sex: params.sex as Sex | undefined,
-      status: params.status ? params.status.split(",") : undefined,
-      page: params.page ? Number(params.page) : 1,
-      pageSize: params.pageSize ? Number(params.pageSize) : 25,
-      sort: params.sort,
-      includeClosed: params.closed === "1",
+      search: one("search"),
+      quick: one("quick"),
+      breed: one("breed"),
+      sex: one("sex") as Sex | undefined,
+      status: one("status") ? one("status")!.split(",") : undefined,
+      page: one("page"),
+      pageSize: one("pageSize"),
+      sort: one("sort"),
+      includeClosed: one("closed") === "1",
+      removed,
     }),
     db.breed.findMany({ where: { farmId: ctx.farmId }, orderBy: { name: "asc" } }),
+    getSettings(ctx.farmId),
   ]);
 
   return (
@@ -38,13 +50,17 @@ export default async function PigsPage({
         pageCount={result.pageCount}
         pageSize={result.pageSize}
         breeds={breeds.map((b) => b.name)}
-        isAdmin={ctx.role === "ADMIN"}
+        isAdmin={isAdmin}
+        gestationDays={settings.gestationDays}
         params={{
-          search: params.search ?? "",
-          quick: params.quick ?? "",
-          breed: params.breed ?? "",
-          sort: params.sort ?? "tagId:asc",
-          closed: params.closed === "1",
+          search: one("search") ?? "",
+          quick: one("quick") ?? "",
+          breed: one("breed") ?? "",
+          sort: one("sort") ?? "tagId:asc",
+          closed: one("closed") === "1",
+          removed,
+          pageSizeParam: one("pageSize") ?? "",
+          requestedPage: result.requestedPage,
         }}
       />
     </div>

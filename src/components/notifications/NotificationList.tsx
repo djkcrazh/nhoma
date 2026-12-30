@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { EarTag } from "@/components/ui/EarTag";
@@ -10,6 +10,8 @@ import {
   markNotificationReadAction,
 } from "@/server/actions";
 import { Icon } from "@/components/ui/NhomaIcons";
+import { formatDay } from "@/lib/domain/dates";
+import type { ActionResult } from "@/server/actions";
 
 interface Item {
   id: string;
@@ -29,8 +31,19 @@ const FILTERS = [
   { key: "info", label: "Info" },
 ];
 
-function relTime(iso: string) {
-  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+// "Now" for relative times. The server has no clock the browser would agree with, so the first
+// render (server, and the browser's hydration pass) shows the date instead; once mounted the
+// browser switches to "5m ago" and refreshes it every minute. No Date.now() during render.
+const subscribeMinute = (cb: () => void) => {
+  const t = setInterval(cb, 60_000);
+  return () => clearInterval(t);
+};
+const minuteNow = () => Math.floor(Date.now() / 60_000) * 60_000;
+const serverNow = () => null;
+
+function relTime(iso: string, now: number | null) {
+  if (now === null) return formatDay(iso, { month: "short", day: "numeric", year: "numeric" }, "en");
+  const mins = Math.floor((now - new Date(iso).getTime()) / 60000);
   if (mins < 60) return `${Math.max(mins, 1)}m ago`;
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs}h ago`;
@@ -39,7 +52,21 @@ function relTime(iso: string) {
 
 export function NotificationList({ notifications }: { notifications: Item[] }) {
   const router = useRouter();
+  const now = useSyncExternalStore(subscribeMinute, minuteNow, serverNow);
   const [filter, setFilter] = useState("");
+
+  // Every action: say so when it fails (never a silent click), and always refresh the list.
+  async function act(fn: () => Promise<ActionResult<unknown>>, success?: string) {
+    try {
+      const r = await fn();
+      if (!r.ok) toast.error(r.error);
+      else if (success) toast.success(success);
+    } catch {
+      toast.error("Could not reach the server. Check your connection and try again.");
+    } finally {
+      router.refresh();
+    }
+  }
   const items = filter ? notifications.filter((n) => n.severity === filter) : notifications;
   const unread = notifications.filter((n) => !n.readAt).length;
 
@@ -55,10 +82,7 @@ export function NotificationList({ notifications }: { notifications: Item[] }) {
         {unread > 0 && (
           <button
             className="btn btn-secondary btn-sm"
-            onClick={async () => {
-              await markAllNotificationsReadAction();
-              router.refresh();
-            }}
+            onClick={() => act(() => markAllNotificationsReadAction())}
           >
             Mark all read
           </button>
@@ -102,7 +126,7 @@ export function NotificationList({ notifications }: { notifications: Item[] }) {
               <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                 <p className="text-sm">{n.message}</p>
                 <p className="mt-0.5 font-tag text-[10px] uppercase tracking-wider text-ink-faint">
-                  {n.type.replaceAll("_", " ").toLowerCase()} · {relTime(n.createdAt)}
+                  {n.type.replaceAll("_", " ").toLowerCase()} · {relTime(n.createdAt, now)}
                   {!n.readAt && <span className="ml-2 font-bold text-accent">● new</span>}
                 </p>
               </div>
@@ -111,10 +135,7 @@ export function NotificationList({ notifications }: { notifications: Item[] }) {
                 {!n.readAt && (
                   <button
                     className="btn btn-ghost btn-sm"
-                    onClick={async () => {
-                      await markNotificationReadAction(n.id);
-                      router.refresh();
-                    }}
+                    onClick={() => act(() => markNotificationReadAction(n.id))}
                   >
                     Read
                   </button>
@@ -122,11 +143,7 @@ export function NotificationList({ notifications }: { notifications: Item[] }) {
                 <button
                   className="btn btn-ghost btn-sm text-ink-faint"
                   title="Dismiss"
-                  onClick={async () => {
-                    const r = await dismissNotificationAction(n.id);
-                    if (r.ok) toast.success("Dismissed");
-                    router.refresh();
-                  }}
+                  onClick={() => act(() => dismissNotificationAction(n.id), "Dismissed")}
                 >
                   <Icon.Close size={13} />
                 </button>

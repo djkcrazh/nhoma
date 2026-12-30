@@ -9,13 +9,15 @@ in the order below.
 
 ```
  uploaded file (bytes)
-      |  decode.ts      bytes -> text            (UTF-8, or old Windows code pages)
+      |  decode.ts      bytes -> text            (UTF-8, UTF-16, or old Windows code pages)
       v
  text
-      |  Papa.parse     text -> list of dicts    (library; like csv.DictReader)
-      |  parse.ts       tidy the dicts           (drops the parser's "extra cells" key)
+      |  parse.ts       text -> list of dicts    (Papa.parse underneath; like csv.DictReader)
+      |                 also records each row's real LINE in the file, and marks rows with
+      |                 extra cells (an unquoted comma), and refuses a file with an unclosed quote
       v
  records = [{"Pig No": "GH-001", "Sex": "Sow", ...}, ...]       <- the FARM's own column names
+ meta    = [{"line": 2}, {"line": 5, "extraCells": 1}, ...]     <- where each record came from
       |  suggest.ts     guess a mapping          (headers + sample values; no AI)
       |  mapping.ts     the mapping format + checks + applyMapping
       v
@@ -38,16 +40,58 @@ screen and the validation report in the browser are built on exactly these funct
 
 | # | File | One-line purpose | Pure? |
 |---|---|---|---|
-| 1 | `columns.ts` | Constants: Nhoma's 9 column names, size limits | yes |
+| 1 | `columns.ts` | Constants: Nhoma's column names (9 original + 6 optional), size limits | yes |
 | 2 | `mapping.ts` | **The mapping format**, the human-confirmation guards, `applyMapping` | yes |
 | 3 | `validate.ts` | Row-by-row rules: required fields, duplicates, parents | yes |
 | 4 | `suggest.ts` | The rule-based guesser = the **baseline an AI must beat** | yes |
 | 5 | `decode.ts` | Bytes to text (encodings) | yes |
-| 6 | `parse.ts` | Tiny cleanup of parsed rows | yes |
+| 6 | `parse.ts` | CSV text -> rows, with line numbers and extra-cell marks | yes |
+| 6b | `export-csv.ts` | The export file: columns, formula guard, byte-order mark | yes |
 | 7 | `../../server/services/import.service.ts` | The database write, with the server-side refusals | no (database) |
 
 "Pure" means: no database, no network, no clock; the same inputs always give the
 same outputs. Pure functions are what the Python evaluations will exercise.
+
+## Columns
+
+Original nine: `tagId, breed, sex, dateOfBirth, weightKg, motherTagId, fatherTagId, castrated, notes`.
+Optional (matched by header when the file has them; this is what lets an export come back whole):
+`name` (a pig needs a tag ID **or** a name), `status` (active / sold / dead / inactive; the derived
+statuses such as "ready for market" just mean active), `soldAt`, `diedAt`, `breedingStock`,
+`readyForCrossing`. A sold or dead pig needs its date; a status that contradicts the dates is a row error.
+A blank castrated cell on a boar is "not stated" (stored as unknown), not "no".
+
+Rules worth knowing: dates before 1990 are refused; two-digit years (`dd/MM/yy`, `MM/dd/yy`, with `/`,
+`.` or `-`) pivot at 70 (00-69 are 20xx, 70-99 are 19xx) and a result in the future moves back 100
+years; an ISO date may be followed only by a valid time; a weight must be between 0.1 and 2000 kg.
+Parents are found by their tag (or their name when they have no tag) and must be strictly older than the
+pig; a removed parent is an error ("restore it first"). Only an admin's import may add a breed to the
+farm's list; anyone else gets "unknown breed X: ask an admin to add it", and a known breed is matched
+ignoring case and spacing using the farm's own spelling. Names are unique per farm ignoring case,
+removed pigs' names stay reserved.
+
+## What the import does when the file is written (all in one transaction)
+
+Pigs (with parents, status and first weight already worked out in memory), notes, new breeds and the
+audit-log row are inserted together or not at all, in a handful of multi-row INSERTs (2000 rows take
+about a second). Nothing is left to do after the commit; anything the caller asks to run after it
+(`options.afterCommit`) is non-fatal: if it throws, the import still succeeds and the problem comes back in
+`warnings`.
+
+## What the export contains (and does not)
+
+Written: tag, name, breed, sex, birth date, current weight, mother and father (by tag, or by name when
+they have no tag), status, sold and died dates, castrated (blank = unknown), breeding stock, ready for
+crossing, plus read-only columns (age, last weighed, market ready, days pregnant, days remaining,
+expected farrowing) that the import ignores. The file starts with a UTF-8 byte-order mark so Excel reads
+accents and Chinese. A text cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return is written
+with a leading apostrophe so a spreadsheet cannot run it as a formula; the import takes that apostrophe
+off again.
+
+**Not exported:** weight history (only the current weight, dated the day of the import when read back),
+notes, breedings, pregnancies and litters, alerts, and removed pigs. A pig whose parent was removed is
+exported with that parent's label; importing the file on another farm reports "not found" for that
+parent, so restore the parent first or clear the cell.
 
 ## The two human-in-the-loop rules
 
@@ -63,13 +107,18 @@ An evaluation plays the part of the person: after a proposer produces a mapping,
 the harness sets these flags to `True` (simulating a human click) before grading.
 A proposer must never set them itself.
 
+Both flags are plain booleans in the request today. They are human decisions exactly like an override
+reason on a crossing (AGENTS.md, "Before any agent writes pig or breeding data", item 1): when the
+agent layer can call the import they need the same actor marker or human-confirmation token. That is not
+built yet.
+
 ## The functions an evaluation cares about, as Python signatures
 
 ```python
 # mapping.ts
 def apply_mapping(records: list[dict[str, Any]], mapping: ImportMapping) -> MappedRows: ...
     # MappedRows = {"rows": list[ImportRow], "issues": list[list[{"field": str, "message": str}]]}
-def parse_date(raw: str, fmt: DateFormat) -> str | None: ...      # "03/04/2024","dd/MM/yyyy" -> "2024-04-03"
+def parse_date(raw: str, fmt: DateFormat) -> str | None: ...      # "03/04/2024","dd/MM/yyyy" -> "2024-04-03"; None before 1990
 def parse_number(raw: str, fmt: Literal["en","eu"]) -> float | None: ...
 def parse_weight(raw: str, default_unit: Literal["kg","lb"], number_format="en") -> str | None: ...
 def needs_date_order_confirmation(mapping) -> bool: ...

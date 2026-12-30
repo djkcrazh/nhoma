@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/Modal";
 import { recordWeightAction } from "@/server/actions";
+import { localDateInputValue } from "@/lib/domain/dates";
+import { enterDecision } from "@/lib/ui/keyboard";
+import { parseWeightInput } from "@/lib/ui/weight-input";
 
 export function RecordWeightModal({
   pig,
@@ -17,32 +20,45 @@ export function RecordWeightModal({
 }) {
   const router = useRouter();
   const [weight, setWeight] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  // "Today" on the farmer's own clock, not the UTC day (which is tomorrow in the evening).
+  const [today] = useState(() => localDateInputValue());
+  const [date, setDate] = useState(today);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false); // a second Enter or click before the first answer comes back
 
   async function submit() {
-    const w = Number(weight);
-    if (!weight || isNaN(w) || w <= 0) {
-      setError("Enter a positive weight");
+    if (inFlight.current) return;
+    const parsed = parseWeightInput(weight);
+    if (!parsed.ok) {
+      setError(parsed.message);
       return;
     }
+    if (!date) {
+      setError("Choose the day it was weighed");
+      return;
+    }
+    inFlight.current = true;
     setBusy(true);
-    const res = await recordWeightAction({ pigId: pig.id, weightKg: w, measuredAt: date });
-    setBusy(false);
-    if (!res.ok) {
-      toast.error(res.error);
-      return;
+    try {
+      const res = await recordWeightAction({ pigId: pig.id, weightKg: parsed.value, measuredAt: date });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      if (res.data.weightDropPct) {
+        toast.warning(`Recorded — note: ${res.data.weightDropPct.toFixed(0)}% below the previous weight`);
+      } else {
+        toast.success(`${pig.tagId}: ${parsed.value} kg recorded`);
+      }
+      router.refresh();
+      onOpenChange(false);
+    } catch {
+      toast.error("Could not save the weight. Check your connection and try again.");
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
     }
-    if (res.data.weightDropPct) {
-      toast.warning(
-        `Recorded — note: ${res.data.weightDropPct.toFixed(0)}% below the previous weight`
-      );
-    } else {
-      toast.success(`${pig.tagId}: ${w} kg recorded`);
-    }
-    router.refresh();
-    onOpenChange(false);
   }
 
   return (
@@ -52,12 +68,17 @@ export function RecordWeightModal({
       title={`Record weight — ${pig.tagId}`}
       subtitle={pig.weightKg != null ? `Last recorded: ${pig.weightKg} kg` : "No previous weight"}
     >
-      <div
+      {/* A real form: Enter in a field saves; Enter on Cancel presses Cancel. */}
+      <form
         className="space-y-4"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            submit();
+          if (enterDecision({ key: e.key, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode, defaultPrevented: e.defaultPrevented }) === "block") {
+            e.preventDefault(); // Enter that ends an IME composition must not save
           }
         }}
       >
@@ -69,13 +90,20 @@ export function RecordWeightModal({
               className={`input font-tag text-lg ${error ? "input-error" : ""}`}
               inputMode="decimal"
               autoFocus
+              autoComplete="off"
+              aria-invalid={!!error}
+              aria-describedby={error ? "rw-weight-error" : undefined}
               value={weight}
               onChange={(e) => {
                 setWeight(e.target.value);
                 setError(null);
               }}
             />
-            {error && <p className="field-error">{error}</p>}
+            {error && (
+              <p id="rw-weight-error" className="field-error">
+                {error}
+              </p>
+            )}
           </div>
           <div>
             <label className="field-label" htmlFor="rw-date">Measured on</label>
@@ -83,21 +111,21 @@ export function RecordWeightModal({
               id="rw-date"
               type="date"
               className="input font-tag"
-              max={new Date().toISOString().slice(0, 10)}
+              max={today}
               value={date}
               onChange={(e) => setDate(e.target.value)}
             />
           </div>
         </div>
         <div className="flex justify-end gap-2 border-t border-dashed border-rule pt-4">
-          <button className="btn btn-ghost" onClick={() => onOpenChange(false)} disabled={busy}>
+          <button type="button" className="btn btn-ghost" onClick={() => onOpenChange(false)} disabled={busy}>
             Cancel
           </button>
-          <button className="btn btn-primary" onClick={submit} disabled={busy}>
+          <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? "Saving…" : "Save weight"}
           </button>
         </div>
-      </div>
+      </form>
     </Modal>
   );
 }

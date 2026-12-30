@@ -393,3 +393,48 @@ describe("suggest -> confirm -> apply -> validate (a French farm)", () => {
     expect(rows[2]).toMatchObject({ tagId: "P-1", sex: "FEMALE", dateOfBirth: "2025-06-25", weightKg: "12.5", motherTagId: "T-1" });
   });
 });
+
+// ---- the optional columns, two-digit years, castrated placeholders ----
+describe("suggestMapping: name, status and the lifecycle columns", () => {
+  it("matches Nhoma's own export headers, so a re-import needs nothing from a person", () => {
+    const headers = ["tagId", "name", "breed", "sex", "dateOfBirth", "ageDays", "weightKg", "lastWeighedAt", "motherTagId", "fatherTagId", "status", "soldAt", "diedAt", "castrated", "breedingStock", "readyForCrossing", "marketReady"];
+    const { fields, unresolved } = sources(headers, [{ tagId: "A", name: "Rex", breed: "x", sex: "FEMALE", dateOfBirth: "2024-01-01", status: "SOLD", soldAt: "2025-01-02", castrated: "" }]);
+    expect(fields).toMatchObject({ tagId: "tagId", name: "name", status: "status", soldAt: "soldAt", diedAt: "diedAt", breedingStock: "breedingStock", readyForCrossing: "readyForCrossing" });
+    expect(unresolved).toEqual([]);
+  });
+
+  it("matches other spellings of the new columns but not look-alike headers", () => {
+    const { fields } = sources(["Pig Name", "Statut", "Date Sold", "Date of Death", "Sale Price (GHS)", "Pen"]);
+    expect(fields).toMatchObject({ name: "Pig Name", status: "Statut", soldAt: "Date Sold", diedAt: "Date of Death" });
+    expect(Object.values(fields)).not.toContain("Sale Price (GHS)");
+  });
+
+  it("a file with a name column and no tag column is not 'missing the tag'", () => {
+    const { unresolved } = sources(["Name", "Breed", "Sex", "DOB"], [{ Name: "Bella", Breed: "x", Sex: "F", DOB: "2024-01-01" }]);
+    expect(unresolved.filter((u) => u.kind === "missingField")).toEqual([]);
+    expect(sources(["Breed", "Sex", "DOB"]).unresolved.filter((u) => u.kind === "missingField").map((u) => (u as { field: string }).field)).toContain("tagId");
+  });
+});
+
+describe("suggestMapping: two-digit years", () => {
+  it("reads 15/01/24 as dd/MM/yy and still asks a person to confirm day vs month", () => {
+    const { mapping, unresolved } = suggestMapping(HEADERS, [row({ dateOfBirth: "15/01/24" }), row({ tagId: "B", dateOfBirth: "28/02/25" })], { now: new Date("2026-06-01") });
+    expect(mapping.transforms.dateFormat).toBe("dd/MM/yy");
+    expect(kinds(unresolved)).toContain("confirmDateOrder");
+  });
+
+  it("ambiguous two-digit dates use the 'not in the future' hint but are still not confirmed", () => {
+    const { mapping, dateHint } = suggestMapping(HEADERS, [row({ dateOfBirth: "03/04/26" })], { now: new Date("2026-06-01") });
+    expect(mapping.transforms.dateFormatConfirmed).toBe(false);
+    expect(["dd/MM/yy", "MM/dd/yy"]).toContain(mapping.transforms.dateFormat);
+    void dateHint;
+  });
+});
+
+describe("castrated placeholders do not block", () => {
+  it("n/a and - on boars are not an 'unknown castrated value' problem", () => {
+    const heads = [...HEADERS, "castrated"];
+    const { unresolved } = suggestMapping(heads, [row({ sex: "M", castrated: "n/a" }), row({ tagId: "B", sex: "M", castrated: "-" }), row({ tagId: "C", sex: "M", castrated: "yes" })]);
+    expect(kinds(unresolved).filter((k) => k.includes("Castrated"))).toEqual([]);
+  });
+});

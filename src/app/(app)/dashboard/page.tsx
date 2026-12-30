@@ -8,6 +8,8 @@ import { StatCard } from "@/components/dashboard/StatCard";
 import { HerdChart } from "@/components/dashboard/HerdChart";
 import { buildAllSeries } from "@/lib/chart/series";
 import { EarTag } from "@/components/ui/EarTag";
+import { TodayLabel } from "@/components/dashboard/TodayLabel";
+import { formatDay } from "@/lib/domain/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -23,16 +25,18 @@ const VERB_COLOR: Record<string, string> = {
   NOTE: "var(--ink-faint)",
 };
 
-function relTime(iso: string | Date) {
+// `nowMs` is read ONCE per request by the page and passed in, so every row is relative to the same
+// instant (this is a server component: nothing here runs in the browser).
+function relTime(iso: string | Date, nowMs: number) {
   const d = typeof iso === "string" ? new Date(iso) : iso;
-  const mins = Math.floor((Date.now() - d.getTime()) / 60000);
+  const mins = Math.floor((nowMs - d.getTime()) / 60000);
   if (mins < 1) return "just now";
   if (mins < 60) return `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
   if (days < 30) return `${days}d ago`;
-  return d.toLocaleDateString("en", { month: "short", day: "numeric" });
+  return formatDay(d, { month: "short", day: "numeric" }, "en");
 }
 
 /** Most urgent first; within a severity, newest first. */
@@ -47,6 +51,7 @@ const ATTENTION_ROWS = 3;
 
 export default async function DashboardPage() {
   const ctx = await requireCtx();
+  const nowMs = new Date().getTime();
   const [stats, analytics, alerts, activity, weightUpdates] = await Promise.all([
     dashboardStats(ctx),
     analyticsData(ctx),
@@ -55,7 +60,10 @@ export default async function DashboardPage() {
     recentWeightUpdates(ctx.farmId, 6),
   ]);
 
-  const growthSpark = analytics.growth.map((g) => g.count);
+  // The SAME series the herd chart draws (analytics.herdSize), whose last point is the card's own
+  // count (one definition of "alive", in stats.service), so the card, its sparkline and the chart
+  // beside it tell one story.
+  const growthSpark = analytics.herdSize.map((g) => g.count);
   const weightSpark = analytics.avgWeightOverTime.map((w) => w.avg);
 
   const attention = [...alerts]
@@ -67,7 +75,7 @@ export default async function DashboardPage() {
     .slice(0, ATTENTION_ROWS);
   const moreAlerts = alerts.length - attention.length;
 
-  const series = buildAllSeries(analytics, stats.total);
+  const series = buildAllSeries(analytics);
 
   const cards = [
     { label: "Total pigs", value: stats.total, href: "/pigs", spark: growthSpark, accent: true },
@@ -87,8 +95,7 @@ export default async function DashboardPage() {
       <div>
         <h1 className="font-display text-2xl font-bold">Farm overview</h1>
         <p className="mt-0.5 text-sm text-ink-soft">
-          {new Date().toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })} —{" "}
-          {stats.total} pigs on the ledger
+          <TodayLabel /> — {stats.total} pigs on the ledger
         </p>
       </div>
 
@@ -119,7 +126,7 @@ export default async function DashboardPage() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm">{a.message}</p>
                   <p className="font-tag text-[10px] uppercase tracking-wider text-ink-faint">
-                    {a.type.replaceAll("_", " ").toLowerCase()} · {relTime(a.createdAt)}
+                    {a.type.replaceAll("_", " ").toLowerCase()} · {relTime(a.createdAt, nowMs)}
                   </p>
                 </div>
                 {a.pigTag && <span className="hidden sm:block"><EarTag tagId={a.pigTag} /></span>}
@@ -164,7 +171,7 @@ export default async function DashboardPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm">{a.summary}</p>
                     <p className="mt-0.5 text-[11px] text-ink-faint">
-                      {a.user?.name ?? "System"} · {relTime(a.createdAt)}
+                      {a.user?.name ?? "System"} · {relTime(a.createdAt, nowMs)}
                     </p>
                   </div>
                   <span className="verb-stamp self-start" style={{ color: VERB_COLOR[a.action] ?? "var(--ink-faint)" }}>
@@ -188,7 +195,7 @@ export default async function DashboardPage() {
                 <div key={w.id} className="flex items-center gap-3 rounded-lg border border-rule px-3 py-2">
                   <EarTag tagId={w.pigTag} />
                   <span className="font-tag text-sm font-semibold">{w.weightKg} kg</span>
-                  <span className="ml-auto text-[11px] text-ink-faint">{relTime(w.measuredAt)}</span>
+                  <span className="ml-auto text-[11px] text-ink-faint">{formatDay(w.measuredAt, { month: "short", day: "numeric" }, "en")}</span>
                 </div>
               ))}
             </div>

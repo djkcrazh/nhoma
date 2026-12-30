@@ -57,6 +57,11 @@ export function decodeCsvBytes(bytes: Uint8Array, legacyOverride?: LegacyCsvEnco
   if (bytes[0] === 0xfe && bytes[1] === 0xff) {
     return { text: new TextDecoder("utf-16be").decode(bytes), encoding: "utf-16be" };
   }
+  // UTF-16 with no byte-order mark (some tools write it). ASCII-heavy text in UTF-16 is a NUL byte
+  // after (or before) every letter, which is also "valid UTF-8" full of U+0000, so look for that
+  // pattern before trying UTF-8.
+  const utf16 = detectBomlessUtf16(bytes);
+  if (utf16) return { text: new TextDecoder(utf16).decode(bytes), encoding: utf16 };
   try {
     // `{ fatal: true }` means "raise an error on invalid bytes" instead of silently inserting a
     // replacement character. Python's `.decode("utf-8")` is already strict by default.
@@ -68,6 +73,27 @@ export function decodeCsvBytes(bytes: Uint8Array, legacyOverride?: LegacyCsvEnco
     const encoding = legacyOverride ?? guessLegacyEncoding(bytes);
     return { text: new TextDecoder(encoding).decode(bytes), encoding };
   }
+}
+
+/**
+ * "utf-16le" / "utf-16be" when the bytes look like UTF-16 text without a byte-order mark, else null.
+ * Text that is mostly ASCII (a CSV: letters, digits, commas) has a zero byte in every second position:
+ * the odd positions in little-endian ("A\0"), the even ones in big-endian ("\0A"). Real UTF-8 or
+ * Windows text almost never contains a NUL byte at all, so a clear pattern in the first 4 KB is a safe sign.
+ */
+export function detectBomlessUtf16(bytes: Uint8Array): "utf-16le" | "utf-16be" | null {
+  const n = Math.min(bytes.length, 4096) & ~1; // whole 2-byte units only
+  if (n < 4) return null;
+  let zeroOdd = 0; // zero bytes at odd positions (1, 3, 5...)
+  let zeroEven = 0;
+  for (let i = 0; i < n; i += 2) {
+    if (bytes[i] === 0) zeroEven++;
+    if (bytes[i + 1] === 0) zeroOdd++;
+  }
+  const units = n / 2;
+  if (zeroOdd >= units * 0.3 && zeroEven <= units * 0.05) return "utf-16le";
+  if (zeroEven >= units * 0.3 && zeroOdd <= units * 0.05) return "utf-16be";
+  return null;
 }
 
 /** The legacy code pages a person can pick between when the guess looks wrong. */

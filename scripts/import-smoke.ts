@@ -322,7 +322,9 @@ async function main() {
   // An unrelated edit does not touch a birth date stored with a time of day.
   const timed = await mk({ tagId: "N-TIME", dateOfBirth: new Date("2020-03-03T15:00:00Z") });
   await updatePig(ctx, timed.id, { breed: "Landrace", dateOfBirth: new Date("2020-03-03") });
-  assert.equal((await db.pig.findUniqueOrThrow({ where: { id: timed.id } })).dateOfBirth.toISOString(), "2020-03-03T15:00:00.000Z");
+  // Birth dates are calendar days stored at midnight UTC (src/lib/domain/dates.ts); an edit that sends
+  // the same day keeps the same DAY (the stray 15:00 of a legacy row may be dropped).
+  assert.equal((await db.pig.findUniqueOrThrow({ where: { id: timed.id } })).dateOfBirth.toISOString().slice(0, 10), "2020-03-03");
   ok("a birth date is compared by day: the same day sent by a form changes nothing");
 
   // A pig needs a tag or a name.
@@ -362,8 +364,13 @@ async function main() {
   console.log("breeding relatedness");
   // F, M founders (2016) -> S1 (sow), S2 (boar) full siblings (2018)
   // S1 x X1 -> A (sow);  Y x S2 -> B (boar)  (A and B are first cousins);  A x X2 -> C (sow);  Y2 x B -> D (boar)
-  const tree = async (tag: string, sex: "MALE" | "FEMALE", dob: string, motherId?: string, fatherId?: string) =>
-    (await createPig(ctx, { tagId: tag, breed: "Duroc", sex, dateOfBirth: new Date(dob), motherId, fatherId } as never)).id;
+  // A sow below the breeding thresholds is a soft block (NOT_ELIGIBLE, unless a person gives a reason), and these
+  // checks are about relatedness, so every sow here is weighed above the threshold first.
+  const tree = async (tag: string, sex: "MALE" | "FEMALE", dob: string, motherId?: string, fatherId?: string) => {
+    const pig = await createPig(ctx, { tagId: tag, breed: "Duroc", sex, dateOfBirth: new Date(dob), motherId, fatherId } as never);
+    if (sex === "FEMALE") await recordWeight(ctx, { pigId: pig.id, weightKg: 150, measuredAt: new Date() });
+    return pig.id;
+  };
   const F = await tree("T-F", "FEMALE", "2016-01-01"), M = await tree("T-M", "MALE", "2016-01-01");
   const S1 = await tree("T-S1", "FEMALE", "2018-01-01", F, M), S2 = await tree("T-S2", "MALE", "2018-01-01", F, M);
   const X1 = await tree("T-X1", "MALE", "2018-01-01"), Y = await tree("T-Y", "FEMALE", "2018-01-01");
@@ -454,8 +461,11 @@ async function main() {
 
   // ========== SECTION 10: fixes from the outside review of PR #6 ==========
   console.log("outside-review fixes");
-  const add = (extra: object) =>
-    createPig(ctx, { breed: "Duroc", sex: "FEMALE", dateOfBirth: new Date("2020-01-01"), ...extra } as never);
+  const add = async (extra: object) => {
+    const pig = await createPig(ctx, { breed: "Duroc", sex: "FEMALE", dateOfBirth: new Date("2020-01-01"), ...extra } as never);
+    await recordWeight(ctx, { pigId: pig.id, weightKg: 150, measuredAt: new Date() }); // above the breeding weight, so only relatedness is tested
+    return pig;
+  };
   const isCode = (code: string) => (e: unknown) => e instanceof ServiceError && e.code === code;
 
   // Postgres owns label uniqueness: tags racing in different case, and a tag racing a tagless name.

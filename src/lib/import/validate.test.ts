@@ -133,7 +133,7 @@ describe("validateImportRows", () => {
 
     it("rejects a parent that was removed from the farm", () => {
       const [errs] = errorsFor([row({ motherTagId: "OLD" })], farm({ OLD: { deleted: true } }));
-      expect(errs).toContain('Mother "OLD" was removed from the farm');
+      expect(errs).toContain('Mother "OLD" was removed from the farm: restore it first, or clear the cell');
     });
 
     it("sinks a whole in-file lineage when the grandparent is invalid", () => {
@@ -199,5 +199,125 @@ describe("validateImportRows", () => {
       );
       expect(results.every((r) => r.ok)).toBe(true);
     });
+  });
+});
+
+// ---- names, lifecycle, line numbers, extra cells, breeds ----
+import { breedKey } from "./validate";
+
+const errs = (rows: ImportRow[], existing = farm(), opts = {}) => validateImportRows(rows, existing, [], opts).results.map((r) => r.errors);
+
+describe("names", () => {
+  it("accepts a pig with a name and no tag", () => {
+    const { results, valid } = validateImportRows([row({ tagId: "", name: "Bella" })], farm());
+    expect(results[0].ok).toBe(true);
+    expect(results[0].tagId).toBe("Bella");
+    expect(valid[0].data.name).toBe("Bella");
+  });
+
+  it("still needs a tag or a name", () => {
+    expect(errs([row({ tagId: "", name: "" })])[0].join()).toMatch(/Tag ID is required/);
+  });
+
+  it("refuses a name used twice in the file, ignoring case", () => {
+    const r = validateImportRows([row({ tagId: "A", name: "Rex" }), row({ tagId: "B", name: "rex" })], farm()).results;
+    expect(r[0].ok).toBe(true);
+    expect(r[1].errors).toContain("Duplicate name within file (also row 2)");
+  });
+
+  it("refuses a name already on the farm, or held by a removed pig", () => {
+    const names = new Map([["rex", { deleted: false }], ["ghost", { deleted: true }]]);
+    expect(errs([row({ tagId: "A", name: "REX" })], farm(), { existingNames: names })[0]).toContain('Name "REX" already exists on the farm');
+    expect(errs([row({ tagId: "A", name: "Ghost" })], farm(), { existingNames: names })[0].join()).toMatch(/belongs to a removed pig/);
+  });
+
+  it("a tagless pig's name must not be another pig's tag or the name of a tagless pig", () => {
+    expect(errs([row({ tagId: "", name: "pig-1" })], farm({ "PIG-1": {} }))[0].join()).toMatch(/already used as a tag ID or name/);
+  });
+
+  it("a parent can be named by the parent's name (a pig with no tag)", () => {
+    const r = validateImportRows(
+      [row({ tagId: "", name: "Mama", dateOfBirth: "2020-01-01" }), row({ tagId: "KID", dateOfBirth: "2022-01-01", motherTagId: "mama" })],
+      farm(),
+    ).results;
+    expect(r.map((x) => x.ok)).toEqual([true, true]);
+  });
+});
+
+describe("sold, dead and inactive", () => {
+  const sold = (over: Partial<ImportRow>) => errs([row({ sex: "MALE", ...over })])[0];
+
+  it("a sold or dead status needs its date", () => {
+    expect(sold({ status: "SOLD" }).join()).toMatch(/needs the date it was sold/);
+    expect(sold({ status: "DEAD" }).join()).toMatch(/needs the date it died/);
+  });
+
+  it("refuses contradictions", () => {
+    expect(sold({ soldAt: "2023-01-01", diedAt: "2023-02-01" }).join()).toMatch(/both sold and dead/);
+    expect(sold({ status: "ACTIVE", soldAt: "2023-01-01" }).join()).toMatch(/status says active but soldAt/);
+    expect(sold({ status: "SOLD", diedAt: "2023-01-01", soldAt: "" }).join()).toMatch(/status says sold but diedAt/);
+  });
+
+  it("a date alone means sold or dead; dates must be after birth and not in the future", () => {
+    expect(sold({ soldAt: "2023-01-01" })).toEqual([]);
+    expect(sold({ diedAt: "2019-01-01" }).join()).toMatch(/before it was born/);
+    expect(sold({ soldAt: "2999-01-01" }).join()).toMatch(/in the future/);
+    const { valid } = validateImportRows([row({ soldAt: "2023-01-01" })], farm());
+    expect(valid[0].data.lifecycle).toBe("SOLD");
+    expect(validateImportRows([row({ status: "inactive" })], farm()).valid[0].data.lifecycle).toBe("INACTIVE");
+    expect(validateImportRows([row({ status: "INACTIVE" })], farm()).valid[0].data.lifecycle).toBe("INACTIVE");
+  });
+});
+
+describe("line numbers and extra cells", () => {
+  it("uses the line the file gave each row (header, A1, two blank lines, A2 -> line 5)", () => {
+    const { results } = validateImportRows([row({ tagId: "A1" }), row({ tagId: "A2", breed: "" })], farm(), [], { meta: [{ line: 2 }, { line: 5 }] });
+    expect(results.map((r) => [r.tagId, r.row, r.ok])).toEqual([["A1", 2, true], ["A2", 5, false]]);
+  });
+
+  it("points a duplicate at the other row's line", () => {
+    const { results } = validateImportRows([row({ tagId: "A" }), row({ tagId: "A" })], farm(), [], { meta: [{ line: 2 }, { line: 9 }] });
+    expect(results[1].errors).toContain("Duplicate tag ID within file (also row 2)");
+  });
+
+  it("refuses a row with extra cells, naming the likely cause", () => {
+    const { results, valid } = validateImportRows([row({ notes: "big" })], farm(), [], { meta: [{ line: 2, extraCells: 1 }] });
+    expect(results[0].ok).toBe(false);
+    expect(results[0].errors[0]).toMatch(/1 extra cell: probably an unquoted comma/);
+    expect(valid).toHaveLength(0);
+    expect(errs([row()], farm(), { meta: [{ line: 2, extraCells: 3 }] })[0][0]).toMatch(/3 extra cells/);
+  });
+});
+
+describe("breeds against the farm's list", () => {
+  const known = new Map([[breedKey("Large White"), "Large White"], [breedKey("Duroc"), "Duroc"]]);
+
+  it("matches ignoring case and spacing and uses the farm's spelling", () => {
+    const v = validateImportRows([row({ breed: " large   WHITE " })], farm(), [], { breeds: { known, canCreate: false } });
+    expect(v.valid[0].data.breed).toBe("Large White");
+    expect(v.newBreeds).toEqual([]);
+  });
+
+  it("an unknown breed is an error for someone who cannot add breeds", () => {
+    const r = validateImportRows([row({ breed: "Pietrain" })], farm(), [], { breeds: { known, canCreate: false } }).results[0];
+    expect(r.ok).toBe(false);
+    expect(r.errors.join()).toMatch(/unknown breed "Pietrain": ask an admin to add it/);
+  });
+
+  it("an admin adds it once, in the first spelling used", () => {
+    const v = validateImportRows([row({ tagId: "A", breed: "Pietrain" }), row({ tagId: "B", breed: "PIETRAIN" })], farm(), [], { breeds: { known, canCreate: true } });
+    expect(v.newBreeds).toEqual(["Pietrain"]);
+    expect(v.valid.map((x) => x.data.breed)).toEqual(["Pietrain", "Pietrain"]);
+  });
+
+  it("is not enforced when no breed list is given (pure use)", () => {
+    expect(validateImportRows([row({ breed: "Anything" })], farm()).results[0].ok).toBe(true);
+  });
+});
+
+describe("castrated unknown", () => {
+  it("remembers whether the cell was blank", () => {
+    expect(normalizeImportRow(row({ castrated: "" })).castratedStated).toBe(false);
+    expect(normalizeImportRow(row({ castrated: "no" })).castratedStated).toBe(true);
   });
 });

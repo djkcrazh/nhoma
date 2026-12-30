@@ -37,6 +37,10 @@ export const DEFAULT_SETTINGS: FarmSettings = {
   overdueGraceDays: 3,
 };
 
+/** Gestation is a farm setting, kept between these (inclusive) whole days. */
+export const GESTATION_DAYS_MIN = 100;
+export const GESTATION_DAYS_MAX = 130;
+
 /** Breed options every new farm starts with. Farms may rename, remove, or add
  *  to these freely from Settings — none of them are reserved. */
 export const DEFAULT_BREEDS = ["Landrace", "Duroc", "Large White", "Mixed Breed"];
